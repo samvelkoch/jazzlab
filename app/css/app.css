@@ -224,6 +224,7 @@ svg.staff { width: 100%; height: 100%; display: block; }
 .staff .band { fill: var(--band); }
 .staff .ghost { color: var(--muted); transition: opacity .4s; }
 .staff .ghost text { font: 700 12px var(--body); fill: var(--fg); }
+.staff .wrong { color: var(--bad); } .staff .wrong text { font: 700 12px var(--body); fill: var(--bad); } /* a wrong press, until the right key */
 
 /* ---------- keyboard (every screen that draws keys) ----------
    Flat: white keys with 1px ink separators, ink black keys, a 2px ink frame; light in both themes.
@@ -270,6 +271,36 @@ svg.staff { width: 100%; height: 100%; display: block; }
 .key.ok::before { background: var(--ok); opacity: .55; transition: none; }
 .key.meh::before { background: var(--meh); opacity: .55; transition: none; }
 .key.bad::before { background: var(--bad); opacity: .6; transition: none; }
+
+/* ---------- step ribbon (lick, question and answer): the phrase's steps in playing order under the keys ----------
+   One row of text steps between ink rules (no pills), the current one on --hot; a wrong press marks the current step
+   --bad until the right key, the right key flashes it --ok. «Показать» is a text button with a play triangle. */
+.ribbonbar { display: flex; align-items: flex-end; gap: 6px 18px; margin-top: 12px; min-width: 0; }
+.ribbonbar[hidden] { display: none; }
+.ribbon { position: relative; flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 6px; padding-bottom: 2px; } /* a wide screen wraps (no step is ever cut off); a phone scrolls sideways, below */
+.rstep { flex: none; display: inline-flex; align-items: baseline; gap: 6px; min-height: 40px; padding: 7px 10px 4px; cursor: pointer;
+  border: 0; border-top: 1px solid var(--fg); border-bottom: 3px solid var(--fg); background: transparent; color: var(--fg);
+  font: 800 20px/1 var(--display); text-transform: uppercase; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rstep .rn { font-weight: 800; color: var(--muted); }
+.rstep small { font: 700 12px/1 var(--body); letter-spacing: .06em; text-transform: none; color: var(--muted); }
+.rstep:hover { background: var(--sub); }
+.rstep.cur { background: var(--hot); color: #111111; border-color: #111111; }
+.rstep.cur .rn, .rstep.cur small { color: #3d3a2a; }
+.rstep.bad { background: var(--bad); color: var(--on); border-color: var(--fg); }
+.rstep.ok { background: var(--ok); color: var(--on); border-color: var(--fg); }
+.rstep.bad .rn, .rstep.bad small, .rstep.ok .rn, .rstep.ok small { color: inherit; }
+.rarr { flex: none; align-self: center; color: var(--muted); font: 700 16px/1 var(--body); }
+.showbtn { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 3px 2px 0; cursor: pointer;
+  border: 0; border-bottom: 2px solid var(--fg); background: transparent; color: var(--fg); font: 800 22px/1 var(--display); text-transform: uppercase; }
+.showbtn::before { content: ""; width: 10px; height: 12px; margin-top: -3px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.showbtn[aria-pressed="true"]::before { clip-path: none; width: 10px; height: 10px; }
+.showbtn:hover { background: var(--fg); color: var(--bg); }
+@media (max-width: 640px) {
+  .ribbonbar { padding: 0 16px; gap: 10px; }
+  .ribbon { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .rstep { min-height: 36px; padding: 6px 8px 3px; font-size: 18px; }
+  .showbtn { font-size: 20px; }
+}
 
 footer.actions { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 12px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
@@ -859,17 +890,6 @@ svg.rnote { width: 100%; height: auto; max-height: 104px; display: block; }
 .lqlines:empty { display: none; }
 .lqnotes { display: flex; flex-direction: column; gap: 14px; }
 .lqseqrow { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
-.lqseq { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
-.lqnote { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.lqnote b { width: 52px; height: 52px; border: 2px solid var(--hair); background: transparent; color: var(--muted); font: 800 26px var(--display); display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.lqnote.blk b { border-color: var(--fg); }
-.lqnote small { font-size: 12px; font-weight: 700; color: var(--muted); }
-.lqnote.done b { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); } .lqnote.done small { color: var(--ok); }
-.lqnote.cur b { width: 66px; height: 66px; background: var(--rh); border-color: var(--rh); color: var(--on); font-size: 34px; }
-.lqnote.cur small { color: var(--rh); }
-.lickscreen .lqnote.named b { width: auto; min-width: 52px; padding: 0 8px; font-size: 20px; white-space: nowrap; } /* note names on: «E♭³» */
-.lickscreen .lqnote.named.cur b { min-width: 66px; font-size: 26px; }
-.lickscreen .lqnote.named sup { font-size: .55em; margin-left: 2px; opacity: .8; }
 .lickscreen .lqchip b.named { width: auto; min-width: 42px; max-width: 100%; padding: 0 1px; font-size: 13px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; }
 .lickscreen .lqchip b.named sup { display: none; } /* the chip is narrow: the name only, the finger is in the lines */
 .lickscreen .lickroll.named .rinner { left: 10%; } /* room for «E♭ 3» in the row labels */
@@ -912,8 +932,6 @@ svg.rnote { width: 100%; height: auto; max-height: 104px; display: block; }
   .lqcell span { display: none; }
   .lqchip b { width: 34px; height: 34px; font-size: 15px; }
   .lqchip small { display: none; }
-  .lqnote b { width: 40px; height: 40px; font-size: 18px; } .lqnote.cur b { width: 50px; height: 50px; }
-  .lickscreen .lqnote.named b { min-width: 40px; padding: 0 5px; font-size: 15px; } .lickscreen .lqnote.named.cur b { min-width: 50px; font-size: 19px; }
   .lickscreen .lqchip b.named { min-width: 34px; font-size: 11px; }
 }
 .lickscreen .kb { height: clamp(90px, 16dvh, 150px); }
@@ -1057,6 +1075,20 @@ svg.rnote { width: 100%; height: auto; max-height: 104px; display: block; }
 .jamscreen .key.white.mk-seventh { background: var(--ivory); color: #111111; box-shadow: inset 0 0 0 4px #111111; }
 .jamscreen .key.black.mk-seventh { background: var(--ebony); color: #ffffff; box-shadow: inset 0 0 0 3px var(--ivory); }
 .jamscreen .key.white.mk-seventh .badge:not(:empty) { background: rgba(0, 0, 0, .1); }
+/* a solid fill on a BLACK key (every screen): the fill mixed with 35% black and a 2px ink frame on its sides and bottom,
+   so a filled black key next to filled white keys stays one key (not one blob). White keys keep the plain fill. Framed /
+   inverted states (generic .black.mk-base, .mk-given, .mk-step, .mk-pal, jam «hangs», the session partner) are not solid
+   and keep their own look. */
+.key.on-r, .key.tg-r { --kfill: var(--rh-key); } .key.on-l, .key.tg-l { --kfill: var(--lh-key); }
+.key.mk-third { --kfill: var(--rh-key); } .key.mk-seventh { --kfill: var(--lh-key); } .key.mk-tension { --kfill: var(--ext-key); }
+.key.mk-bass { --kfill: var(--bass-key); } .key.mk-hit { --kfill: var(--ok-key); } .key.mk-wrong { --kfill: var(--bad-key); }
+.jamscreen .key.mk-base, .qascreen .key.mk-base { --kfill: var(--hot); }
+.key.black:is(.on-r, .on-l, .tg-r, .tg-l, .mk-third, .mk-seventh, .mk-tension, .mk-bass, .mk-hit, .mk-wrong),
+.jamscreen .key.black.mk-base, .qascreen .key.black.mk-base {
+  background: color-mix(in srgb, var(--kfill) 65%, #000000); border: 2px solid var(--key-ink); border-top: 0; }
+.key.black.kh-bad { background: color-mix(in srgb, #b3123a 65%, #000000) !important; border: 2px solid var(--key-ink); border-top: 0; }
+.key.black:is(.on-r, .on-l, .tg-r, .tg-l) .badge:not(:empty) { width: 22px; height: 22px; font-size: 13px; }
+.jamscreen .key.black.mk-seventh, .sessionscreen .key.black.mk-hit { border: 0; } /* framed, not solid */
 .dot.k-base, .dot.k-root, .dot.k-third, .dot.k-seventh, .dot.k-tension, .dot.k-bass { background: var(--kc); }
 
 /* hub */
