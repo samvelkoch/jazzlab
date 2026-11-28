@@ -109,7 +109,7 @@ assert.throws(() => resolveStyle({ id: 'x', drums: 'swing', grids: { bass: 12 },
 assert.throws(() => resolveStyle({ id: 'x', drums: 'swing', grids: { comp: 6 }, bass: [], comp: [] }, patterns, jam.grooves));
 
 // ---------- the comp / pad voice ----------
-assert.equal(voiceFor('organ'), 'piano'); // not loaded (C2 has no organ samples): the piano
+assert.equal(voiceFor('organ'), 'piano'); // not loaded (yet): the piano
 assert.equal(voiceFor('guitar', () => false), 'piano');
 assert.equal(voiceFor('vibes', (n) => n === 'vibes'), 'vibes');
 assert.equal(voiceFor('piano', () => true), 'piano');

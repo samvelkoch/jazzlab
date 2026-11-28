@@ -1,0 +1,33 @@
+{
+"$note": "Vibraphone, soft mallets, soft layer, every three or four semitones (MIDI number = sounding pitch, measured: the source names them an octave lower), 3 s with a fade; other notes are pitch-shifted from the nearest one (below F3, the instrument's lowest bar, from F3). tune = cents to add at playback (measured), vol = dB to add so every note has the same loudness. From the Versilian Community Sample Library (Versilian Studios), CC0 1.0: https://github.com/sgossner/VCSL",
+"keys": {
+"53": {
+"tune": 3,
+"vol": 3.2
+},
+"57": {
+"tune": 0,
+"vol": 3.6
+},
+"60": {
+"tune": 0,
+"vol": -1.0
+},
+"64": {
+"tune": 0,
+"vol": -0.0
+},
+"67": {
+"tune": 0,
+"vol": 0.9
+},
+"71": {
+"tune": 0,
+"vol": -0.8
+},
+"74": {
+"tune": 0,
+"vol": 0.0
+}
+}
+}

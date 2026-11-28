@@ -173,9 +173,9 @@ export function mountSolo(ctx) {
     for (let k = 0; k < 4; k++) { audio.click(t0 + k * beat, k === 0); queue.push({ t: t0 + k * beat, ci: k + 1 }); }
     t0 += 4 * beat;
     run = { t0, beat, barLen: 4 * beat, style: st.style, variety: own.variety, ch: {}, ev: [], ei: 0 };
-    [st.style.compVoice, st.style.padVoice].forEach((v) => { if (v && v !== 'piano') audio.preloadVoice(v); }); // C3: the sample sets
     // where the band sounds (music/bandout.js): the speakers, or the MIDI piano on its own channels; the programs go out
-    // now, the count-in gives them time to land before the first band note
+    // now, the count-in gives them time to land before the first band note; on the speakers start() fetches the style's
+    // sample sets (comp / pad voice, the kit)
     sink = ctx.bandOut({ style: st.style, partner: null, pianoSnd: settings.pianoSnd }); sink.start();
     const c0 = gen(0, null);
     run.ch[0] = c0;

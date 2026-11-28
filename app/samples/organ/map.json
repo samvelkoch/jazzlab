@@ -1,0 +1,37 @@
+{
+"$note": "Drawbar organ (an emulation recorded from setBfree), a sample every major third (MIDI number = sounding pitch), each 6.5 s: the SFZ loop rendered into the file, so a held bar sustains down to 40 bpm; other notes are pitch-shifted from the nearest one. tune = cents to add at playback (measured), vol = dB to add so every note has the same loudness. From FreePats «Drawbar Organ Emulation» 2019-07-12 (Roberto), CC0 1.0: https://freepats.zenvoid.org/Organ/electric-organ.html",
+"keys": {
+"44": {
+"tune": 0,
+"vol": 0.2
+},
+"48": {
+"tune": 1,
+"vol": 0.9
+},
+"52": {
+"tune": 1,
+"vol": -0.4
+},
+"56": {
+"tune": 1,
+"vol": 0.2
+},
+"60": {
+"tune": 2,
+"vol": -0.5
+},
+"64": {
+"tune": -1,
+"vol": 1.0
+},
+"68": {
+"tune": -2,
+"vol": -0.2
+},
+"72": {
+"tune": 0,
+"vol": -2.2
+}
+}
+}
