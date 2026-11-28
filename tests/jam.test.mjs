@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { resolveStyle, makeChorus, fillHits, endKeys, nextChange, shellDegs, defaultStyle, BASS_LO, BASS_HI } from '../app/js/music/jam.js';
+import { resolveStyle, makeChorus, fillHits, endKeys, nextChange, shellDegs, defaultStyle, packOf, seedBand, BASS_LO, BASS_HI } from '../app/js/music/jam.js';
 import { parseChord, chordAt } from '../app/js/music/forms.js';
 import { paletteAt } from '../app/js/music/solo.js';
 
@@ -17,7 +17,7 @@ function mulberry32(a) {
 
 // ---------- content ----------
 const jam = read('content/jam.json');
-assert.equal(jam.$format, 'jazzlab-jam/1');
+assert.equal(jam.$format, 'jazzlab-jam/2');
 const formFiles = readdirSync(join(root, 'content/forms')).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
 assert.deepEqual(jam.forms.slice().sort(), formFiles.slice().sort(), 'jam.forms = the files in content/forms');
 assert.equal(new Set(jam.forms).size, jam.forms.length);
@@ -166,5 +166,41 @@ assert.equal(nextChange(['C7', 'C7'], 1, 0), null);
 assert.equal(defaultStyle(forms['blues-c']), 'slow-blues');
 assert.equal(defaultStyle(forms['blue-bossa']), 'bossa');
 assert.equal(defaultStyle(forms['std-f']), 'swing');
+
+// ---------- style packs (jazzlab-jam/2) ----------
+assert.ok(Array.isArray(jam.packs) && jam.packs.length > 0);
+assert.deepEqual(jam.packs.map((p) => p.id), ['blues', 'swing', 'bossa']);
+assert.equal(new Set(jam.packs.map((p) => p.id)).size, jam.packs.length, 'pack ids are unique');
+const styleIds = jam.styles.map((s) => s.id);
+jam.packs.forEach((p) => {
+  assert.ok(p.title && p.title.ru && p.title.en, `${p.id}: title`);
+  assert.ok(p.styles.length > 0, `${p.id}: styles`);
+  p.styles.forEach((id) => assert.ok(styleIds.includes(id), `${p.id}: unknown style ${id}`));
+});
+styleIds.forEach((id) => assert.equal(jam.packs.filter((p) => p.styles.includes(id)).length, 1, `${id} belongs to exactly one pack`));
+assert.equal(jam.packs.flatMap((p) => p.styles).length, styleIds.length, 'no style twice in a pack');
+jam.styles.forEach((s) => assert.ok(s.does && s.does.ru && s.does.en && !/\n/.test(s.does.ru), `${s.id}: a one-line does`));
+jam.forms.forEach((id) => {
+  const d = defaultStyle(forms[id]);
+  assert.ok(styleIds.includes(d) && jam.packs.some((p) => p.styles.includes(d)), `${id}: default style ${d} is in a pack`);
+});
+assert.equal(packOf(jam.packs, 'slow-blues').id, 'blues');
+assert.equal(packOf(jam.packs, 'boogie').id, 'blues');
+assert.equal(packOf(jam.packs, 'ballad').id, 'swing');
+assert.equal(packOf(jam.packs, 'bossa').id, 'bossa');
+assert.equal(packOf(jam.packs, 'nope').id, 'blues'); // an unknown style: the first pack
+// a form opens on its own genre's pack
+assert.equal(packOf(jam.packs, defaultStyle(forms['blues-c'])).id, 'blues');
+assert.equal(packOf(jam.packs, defaultStyle(forms['blue-bossa'])).id, 'bossa');
+assert.equal(packOf(jam.packs, defaultStyle(forms['std-f'])).id, 'swing');
+
+// ---------- the band's stored choices seeded from the old keys ----------
+assert.deepEqual(seedBand(null, null), { bpm: {}, tab: 'solo' });
+assert.deepEqual(seedBand({ style: 'boogie', form: 'blues-c', vol: 4, variety: 'high', mode: 'simple', bpm: { boogie: 100 }, open: true }, null),
+  { bpm: { boogie: 100 }, tab: 'solo', form: 'blues-c', style: 'boogie', vol: 4, variety: 'high', mode: 'simple', open: true });
+assert.deepEqual(seedBand(null, { form: 'std-f', style: 'ballad', vol: 2, format: 'fours', partner: 'drums', bpm: { ballad: 52 } }),
+  { bpm: { ballad: 52 }, tab: 'partner', form: 'std-f', style: 'ballad', vol: 2, format: 'fours', partner: 'drums' });
+assert.deepEqual(seedBand({ form: 'blues-c', style: 'slow-blues', bpm: { swing: 120 } }, { form: 'std-f', style: 'swing', vol: 5, partner: 'clarinet', bpm: { swing: 100, bossa: 90 } }),
+  { bpm: { swing: 120, bossa: 90 }, tab: 'solo', form: 'blues-c', style: 'slow-blues', vol: 5, partner: 'clarinet' });
 
 console.log('jam: all tests passed');
