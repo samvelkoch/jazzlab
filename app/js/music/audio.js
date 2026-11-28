@@ -241,7 +241,8 @@ export function click(t, strong) {
   o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.05);
 }
 
-// ---------- drums (synthesised, no samples): ride, hi-hat foot "chick", soft kick, rim, shaker ----------
+// ---------- drums (synthesised, no samples): ride, hi-hat foot "chick", soft kick, rim, shaker; snare, brush swish,
+// brush tap, clap, tom, cross-stick, surdo ----------
 let noiseBuf = null;
 function noise() {
   if (noiseBuf) return noiseBuf;
@@ -249,13 +250,22 @@ function noise() {
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return noiseBuf;
 }
-function noiseHit(t, { type, freq, q = 1, gain, decay, len }) {
+function noiseHit(t, { type, freq, q = 1, gain, decay, len, attack = 0 }) {
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = noise(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+  if (attack > 0) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + attack); } else g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   src.connect(f); f.connect(g); g.connect(bus); src.start(t, Math.random()); src.stop(t + len);
 }
-/** kind: 'ride' | 'hat' | 'kick' | 'rim' | 'shaker'; vel 0..1 */
+// a pitched drop (kick, tom, surdo): a sine from f0 to f1, gain decaying over `decay`
+function toneHit(t, { f0, f1, drop, gain, decay, attack = 0 }) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + drop);
+  if (attack > 0) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + attack); } else g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  o.connect(g); g.connect(bus); o.start(t); o.stop(t + attack + decay + 0.02);
+}
+/** kind: 'ride' | 'hat' | 'kick' | 'rim' | 'shaker' | 'snare' | 'brush' | 'tap' | 'clap' | 'tom' | 'cross' | 'surdo'; vel 0..1 */
 export function drum(kind, t, vel = 0.7) {
   if (!ac) return;
   if (kind === 'ride') {
@@ -275,6 +285,23 @@ export function drum(kind, t, vel = 0.7) {
     noiseHit(t, { type: 'highpass', freq: 7000, q: 0.7, gain: 0.07 * vel, decay: 0.045, len: 0.08 });
   } else if (kind === 'rim') {
     noiseHit(t, { type: 'bandpass', freq: 1800, q: 4, gain: 0.25 * vel, decay: 0.05, len: 0.08 });
+  } else if (kind === 'snare') { // a soft snare: a noise burst over a short low body
+    noiseHit(t, { type: 'bandpass', freq: 2200, q: 0.8, gain: 0.2 * vel, decay: 0.16, len: 0.2 });
+    toneHit(t, { f0: 210, f1: 160, drop: 0.05, gain: 0.12 * vel, decay: 0.08 });
+  } else if (kind === 'brush') { // a brush swish: a slow soft rise and a long fall
+    noiseHit(t, { type: 'bandpass', freq: 3800, q: 0.6, gain: 0.05 * vel, attack: 0.05, decay: 0.32, len: 0.42 });
+  } else if (kind === 'tap') { // a brush tap on the snare: short, dull
+    noiseHit(t, { type: 'bandpass', freq: 2600, q: 1, gain: 0.12 * vel, decay: 0.07, len: 0.1 });
+  } else if (kind === 'clap') { // three quick bursts and a short tail
+    [0, 0.011, 0.023].forEach((d) => noiseHit(t + d, { type: 'bandpass', freq: 1300, q: 1.4, gain: 0.14 * vel, decay: 0.025, len: 0.04 }));
+    noiseHit(t + 0.03, { type: 'bandpass', freq: 1300, q: 1.2, gain: 0.09 * vel, decay: 0.14, len: 0.18 });
+  } else if (kind === 'tom') {
+    toneHit(t, { f0: 150, f1: 105, drop: 0.2, gain: 0.32 * vel, decay: 0.35 });
+  } else if (kind === 'cross') { // cross-stick: a dry, woody click, lower than the rim
+    noiseHit(t, { type: 'bandpass', freq: 1100, q: 6, gain: 0.26 * vel, decay: 0.04, len: 0.07 });
+    toneHit(t, { f0: 520, f1: 480, drop: 0.03, gain: 0.05 * vel, decay: 0.04 });
+  } else if (kind === 'surdo') { // a low, soft, long kick
+    toneHit(t, { f0: 72, f1: 52, drop: 0.25, gain: 0.45 * vel, decay: 0.7, attack: 0.008 });
   }
 }
 
