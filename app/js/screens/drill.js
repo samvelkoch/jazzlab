@@ -1,6 +1,6 @@
 // Drill screen: keyboard geography without a staff. A big prompt ("Play: Bb", "All F", "A fifth up from G",
 // "Play C7"), the piano (or the on-screen keyboard) answers, we count accuracy and time per task.
-import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -148,10 +148,14 @@ export function renderDrill(root, { track, itemId, item, back }) {
       stat(`${Math.round(acc * 100)}%`, t('dAccuracy'), acc >= (item.pass.acc || 0.9)),
       stat(`${(avg / 1000).toFixed(1)} ${t('sec')}`, t('dAvgTime'), avg <= (item.pass.avgMs || 1e9)),
       stat(`${okN}/${n}`, t('dClean'), true));
+    const passedBefore = !!exProgress(itemId).stages.done;
     updateEx(itemId, (p) => ({ ...p, stages: { ...p.stages, ...(pass ? { done: true } : {}) }, best: better(p.best, { acc, avgMs: Math.round(avg) }), lastAcc: acc, lastAvgMs: Math.round(avg) }));
     if (pass) scheduleReview(itemId, true); else if (wasDue) scheduleReview(itemId, false);
     fb(pass ? `<span class="ok">${ICON.check} ${t('stageDone')}</span>` : '');
     paintPrimary();
+    // the end panel (ui.js): a finished round is the drill's judged result; a miss on a passed, not due drill is practice
+    if (pass || !passedBefore || wasDue) endPanelFor(itemId, { passed: pass, title: L(item.title), onAgain: () => primary.focus(),
+      resultHtml: `${Math.round(acc * 100)}% · ${(avg / 1000).toFixed(1)} ${t('sec')}` + (pass ? '' : ` · ${promptS.textContent}`) });
   }
   const better = (a, b) => (!a ? b : (b.acc > a.acc || (b.acc === a.acc && b.avgMs < a.avgMs)) ? b : a);
   const stat = (v, label, good) => h('div.dstat' + (good ? '.good' : ''), null, h('b', null, v), h('span', null, label));

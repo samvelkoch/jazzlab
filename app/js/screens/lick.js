@@ -10,7 +10,7 @@
 // notes stage (name + finger), the roll's row labels (desktop) and a wrong key («Нужна ми♭: чёрная, на 2 клавиши левее»)
 // name the note in the lick's own spelling, without the octave. With names 'off' the keys are shown by finger number, black
 // or white, and left or right of the one you pressed.
-import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode, nameInText } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -432,6 +432,15 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     if (head) head.style.left = '0%'; rollNotes.forEach((n) => n.classList.remove('now'));
     if (st.vi) { st.vi = 0; paintKeys(); }
     idle(); paintPrimary(); paintView();
+    showPassed();
+  }
+  // the end panel (ui.js): the lick only ever passes (echo on the home chord, or a due review cleared); it shows
+  // when the loop stops, never over the keys while it plays
+  let passedRun = null;
+  function showPassed() {
+    if (!passedRun || st.playing) return;
+    const html = passedRun; passedRun = null;
+    endPanelFor(itemId, { passed: true, resultHtml: html, title: item.title, onAgain: () => primary.focus() });
   }
 
   // ---------- input ----------
@@ -515,6 +524,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
         h('div.lqlines', { html: lines.slice(0, 3).join('<br>') })),
       h('div.lqchips', { style: `--n:${chips.length}` }, ...chips));
     paintDots(); paintStages(); paintView();
+    if (verdict === t('lqPassed_echo') || verdict === t('lqReviewDone')) passedRun = `${head2} · ${verdict}`;
     if (verdict && st.stage === 'rhythm') setTimeout(() => { if (!st.playing || st.stage !== 'rhythm') return; stop(); setStage('notes'); noteFb('ok', t('lqPassed_rhythm')); }, 900);
   }
   const nextHint = () => {

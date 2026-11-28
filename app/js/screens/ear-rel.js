@@ -5,7 +5,7 @@
 // The card says the task in plain words (no note names, no "m3"): intervals are counted in steps (keys, black ones
 // too) with a mood word. A wrong answer is said big on the card; after the answer the keys show it (given note violet,
 // steps numbered, answer green) and the next question comes after a visible countdown, or after a reveal on Next.
-import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L, getLang } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -264,8 +264,12 @@ export function renderEarRel(root, { track, itemId, item, back }) {
       stat(`${Math.round(acc * 100)}%`, t('dAccuracy'), pass),
       stat(`${okN}/${N}`, t('earFirstTry'), true),
       stat(`${missN}`, t('earMisses'), missN === 0));
+    const passedBefore = !!exProgress(itemId).stages.done;
     updateEx(itemId, (p) => ({ ...p, stages: { ...p.stages, ...(pass ? { done: true } : {}) }, best: Math.max(typeof p.best === 'number' ? p.best : 0, acc), lastAcc: acc }));
     if (pass) scheduleReview(itemId, true); else if (wasDue) scheduleReview(itemId, false);
+    // the end panel (ui.js): a finished round is the judged result; a miss on a passed, not due item is practice
+    if (pass || !passedBefore || wasDue) endPanelFor(itemId, { passed: pass, title: L(item.title), onAgain: () => primary.focus(),
+      resultHtml: `${Math.round(acc * 100)}% · ${okN}/${N} ${t('earFirstTry')}` + (pass ? '' : ` · ${t('earMoreAccurate')}`) });
     paintPrimary();
   }
   const stat = (v, lab, good) => h('div.dstat' + (good ? '.good' : ''), null, h('b', null, v), h('span', null, lab));
