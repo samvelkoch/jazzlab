@@ -1,0 +1,128 @@
+{
+"$note": "The band's drum kit (speakers only). kinds: an audio.drum kind -> its layers, the first whose `below` is above the velocity plays (else the last); vol = dB to add so the kind is as loud against the double bass as the synthesised drum of that kind was; the overall kit level to tune by ear is KIT_GAIN in app/js/music/audio.js. Karoryfer «Unruly Drums» (CC0 1.0, https://github.com/sfzinstruments/karoryfer.unruly-drums) and VCSL clap and shaker (CC0 1.0, https://github.com/sgossner/VCSL); surdo = the kick a fourth lower.",
+"kinds": {
+"ride": [
+{
+"file": "ride-1",
+"below": 0.7,
+"vol": -0.2
+},
+{
+"file": "ride-2",
+"vol": -0.9
+}
+],
+"hat": [
+{
+"file": "hat-1",
+"below": 0.6,
+"vol": -23.1
+},
+{
+"file": "hat-2",
+"vol": -24.0
+}
+],
+"hat16": [
+{
+"file": "hat16-1",
+"below": 0.6,
+"vol": -25.1
+},
+{
+"file": "hat16-2",
+"vol": -23.3
+}
+],
+"kick": [
+{
+"file": "kick-1",
+"below": 0.45,
+"vol": -0.5
+},
+{
+"file": "kick-2",
+"vol": -0.7
+}
+],
+"snare": [
+{
+"file": "snare-1",
+"below": 0.6,
+"vol": -17.4
+},
+{
+"file": "snare-2",
+"vol": -17.3
+}
+],
+"tap": [
+{
+"file": "tap-1",
+"below": 0.6,
+"vol": -26.1
+},
+{
+"file": "tap-2",
+"vol": -24.3
+}
+],
+"cross": [
+{
+"file": "cross-1",
+"below": 0.6,
+"vol": -27.7
+},
+{
+"file": "cross-2",
+"vol": -27.8
+}
+],
+"rim": [
+{
+"file": "cross-1",
+"below": 0.6,
+"vol": -29.0
+},
+{
+"file": "cross-2",
+"vol": -29.1
+}
+],
+"tom": [
+{
+"file": "tom-1",
+"vol": -8.1
+}
+],
+"brush": [
+{
+"file": "brush-1",
+"vol": -26.6
+}
+],
+"surdo": [
+{
+"file": "surdo-1",
+"vol": 0.1
+}
+],
+"clap": [
+{
+"file": "clap-1",
+"vol": -24.4
+}
+],
+"shaker": [
+{
+"file": "shaker-1",
+"below": 0.5,
+"vol": -24.8
+},
+{
+"file": "shaker-2",
+"vol": -21.9
+}
+]
+}
+}

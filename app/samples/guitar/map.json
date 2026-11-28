@@ -1,0 +1,49 @@
+{
+"$note": "Spanish classical (nylon-string) guitar, plucked, about every minor third (MIDI number = sounding pitch), 3 s with a fade; other notes are pitch-shifted from the nearest one. tune = cents to add at playback (measured), vol = dB to add so every note has the same loudness. From FreePats «Spanish classical guitar» 2019-06-18 (Roberto), CC0 1.0: https://github.com/freepats/spanish-classical-guitar",
+"keys": {
+"43": {
+"tune": -7,
+"vol": 0.5
+},
+"45": {
+"tune": -6,
+"vol": 0.6
+},
+"48": {
+"tune": -8,
+"vol": 0.6
+},
+"52": {
+"tune": -4,
+"vol": 0.0
+},
+"54": {
+"tune": -2,
+"vol": -3.1
+},
+"57": {
+"tune": -5,
+"vol": -0.7
+},
+"60": {
+"tune": -9,
+"vol": 2.2
+},
+"63": {
+"tune": -9,
+"vol": -2.3
+},
+"66": {
+"tune": -3,
+"vol": -0.4
+},
+"69": {
+"tune": -3,
+"vol": -4.1
+},
+"72": {
+"tune": -10,
+"vol": 4.2
+}
+}
+}
