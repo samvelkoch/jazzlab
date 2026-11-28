@@ -1657,7 +1657,7 @@ main.wikimain { flex: 1; display: flex; flex-direction: column; gap: 22px; paddi
   .jamscreen .fgrid.long { min-height: 0; overflow: visible; }
 }
 
-/* «Настройки» under a disclosure (jam.js, session.js): a caption row with a +/− at the left, the controls under it */
+/* «Настройки» under a disclosure (band.js): a caption row with a +/− at the left, the controls under it */
 .jamset { flex: none; min-width: 0; border-top: 1px solid var(--fg); }
 .jamset > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none;
   font: 700 var(--t-cap)/1.3 var(--body); text-transform: uppercase; letter-spacing: .12em; color: var(--fg); }
@@ -1706,6 +1706,37 @@ main.wikimain { flex: 1; display: flex; flex-direction: column; gap: 22px; paddi
   .ssquares i { width: 11px; height: 11px; }
   .sessionscreen .schord { font-size: 30px; }
   .ssec { font-size: 12px; }
+}
+
+/* ---------- the band (band.js): one screen, «Один» (jam.js) / «С партнёром» (session.js) ----------
+   The mode tabs are the path's text tabs; the style packs are smaller text tabs and, under them, the chosen pack's
+   styles as a ruled list: the selected style ink-filled (as a pressed option), never yellow (--hot is the «now» strip
+   and Start). The mode's own body sits in .bandbody (display: contents, so it is laid out by the panel). */
+.bandbody { display: contents; }
+.seg.big.btabs { flex: none; }
+.bstylebox { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bpacks { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.bpacks > button { min-height: 36px; padding: 2px 0 0; border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font: 700 14px/1 var(--body); text-transform: uppercase; letter-spacing: .06em; }
+.bpacks > button[aria-selected="true"] { color: var(--fg); text-decoration: underline 3px; text-underline-offset: 6px; }
+.bpacks > button:not(:disabled):hover { color: var(--fg); }
+.bstyles { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--fg); }
+.bstyles > li { border-bottom: 1px solid var(--fg); }
+.bstyle { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; width: 100%; min-height: 44px; padding: 8px 10px 7px; border: 0;
+  background: transparent; color: var(--fg); text-align: left; cursor: pointer; }
+.bstyle:not(:disabled):hover { background: var(--sub); }
+.bstyle[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.bstyle:disabled { cursor: not-allowed; }
+.bstyle:disabled:not([aria-pressed="true"]) { opacity: .45; }
+.bsname { flex: none; font: 800 var(--t-d1)/1 var(--display); text-transform: uppercase; }
+.bsdoes { flex: 1 1 220px; min-width: 0; font-size: 14px; line-height: 1.3; opacity: .8; }
+@media (max-width: 640px) {
+  .bandscreen .seg.big.btabs { gap: 4px 18px; } .bandscreen .seg.big.btabs > button { font-size: 20px; padding-left: 0; padding-right: 0; }
+  .bpacks > button { min-height: 32px; font-size: 12px; }
+  .bstyle { padding: 6px 6px 5px; min-height: 40px; }
+  .bsname { font-size: 19px; }
+  .bsdoes { font-size: 13px; flex-basis: 100%; }
+  .bstyle:not([aria-pressed="true"]) .bsdoes { display: none; } /* a phone: only the chosen style keeps its line */
 }
 
 /* ---------- home «Путь» (track.js) ----------

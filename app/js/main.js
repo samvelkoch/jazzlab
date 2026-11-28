@@ -1,7 +1,8 @@
 // Boot + hash router.
 //   #/              the current chapter (settings.chapter, else blues)   #/track/<id>   a chapter (only a chapter row on «Путь» sets settings.chapter)
-//   #/play          free play: jam session, accompaniment, riffs, chords, the circle, reference
-//   #/session, #/session/<formId>  the jam session: the band, a partner (sax or a second pianist) and you take turns
+//   #/play          free play: the band, riffs, chords, the circle, reference
+//   #/band, #/band/<formId>  the band: «Один» (it loops, you play alone) / «С партнёром» (a partner and you take turns);
+//                   the old #/jam[/<formId>] and #/session[/<formId>] redirect here (to «Один» / «С партнёром»)
 //   #/circle, #/circle/<blues|bossa|std|free>  the circle of fifths with the chords of a tune (content/circle.json)
 //   #/t/<track>/<item>  a track item: drill | pattern (as an exercise) | exercise | form | lick | melody | solo | perform | diag
 //   #/t/<track>/<item>/fingers/<chord>  a lick over one chord as an exercise (RH lick + LH pattern)
@@ -36,8 +37,7 @@ import { renderQA } from './screens/qa.js';
 import { renderMelody } from './screens/melody.js';
 import { renderPerform } from './screens/perform.js';
 import { renderSolo } from './screens/solo.js';
-import { renderJam } from './screens/jam.js';
-import { renderSession } from './screens/session.js';
+import { renderBand, loadBand, saveBand } from './screens/band.js';
 import { PARTNER_LICKS } from './music/session.js';
 import { renderDiag } from './screens/diag.js';
 import { renderChordsHub, renderDecoder, renderKeys, renderLesson, renderPractice } from './screens/chords.js';
@@ -172,7 +172,7 @@ async function route() {
       cleanup = renderExercise(root, { ex, rerender });
     } else if (hash === '/play') {
       const { index, course } = await content();
-      // the jam and accompaniment rows open the first form of the learner's current chapter
+      // the band row opens the first form of the learner's current chapter
       const model = await trackModel(homeChapter(store.get('settings', {}), chaptersOf(index))).catch(() => null);
       document.title = `${t('navPlay')} · Jazzlab`;
       renderPlay(root, { course, jamForm: model ? jamFormOf(model) : null, rerender });
@@ -294,26 +294,26 @@ async function route() {
         }));
         cleanup = renderExercise(root, { ex, rerender });
       } else message(t('notFound'));
-    } else if (/^\/jam(?:\/[a-z0-9-]+)?$/.test(hash)) {
-      // accompaniment: free play over a light band (content/jam.json), every form of the menu, the patterns its styles name
-      const jam = await get('jam.json'), formId = hash.split('/')[2] || null;
-      const forms = {}, patterns = {}, patIds = new Set(jam.styles.flatMap((s) => (s.bass || []).map((c) => c.pattern).filter(Boolean)));
-      await Promise.all([...jam.forms.map(async (f) => { forms[f] = await get(`forms/${f}.json`); }), ...[...patIds].map(async (p) => { patterns[p] = await get(`patterns/${p}.json`); })]);
-      document.title = `${t('jamTitle')} · Jazzlab`;
-      cleanup = renderJam(root, { jam, forms, patterns, formId });
-    } else if (/^\/session(?:\/[a-z0-9-]+)?$/.test(hash)) {
-      // the jam session: jam.json's forms and styles, the partner's licks, the form's tune (jam.melodies) and its ending exercise
+    } else if (/^\/(jam|session)(?:\/[a-z0-9-]+)?$/.test(hash)) {
+      // the old accompaniment / jam session routes: the band screen on the matching tab
+      const [, old, formId] = hash.split('/');
+      loadBand(); saveBand({ tab: old === 'session' ? 'partner' : 'solo' });
+      location.replace(formId ? `#/band/${formId}` : '#/band');
+      return;
+    } else if (/^\/band(?:\/[a-z0-9-]+)?$/.test(hash)) {
+      // the band: jam.json's forms, styles and packs, the patterns its styles name, the partner's licks, the form's tune
+      // (jam.melodies) and its ending exercise
       const jam = await get('jam.json'), formId = hash.split('/')[2] || null;
       const forms = {}, patterns = {}, patIds = new Set(jam.styles.flatMap((s) => (s.bass || []).map((c) => c.pattern).filter(Boolean)));
       const licks = [];
       await Promise.all([...jam.forms.map(async (f) => { forms[f] = await get(`forms/${f}.json`); }), ...[...patIds].map(async (p) => { patterns[p] = await get(`patterns/${p}.json`); }),
         ...PARTNER_LICKS.map(async (l, i) => { licks[i] = await get(`licks/${l}.json`); })]);
-      const saved = store.get('jamSession', {});
+      const saved = loadBand();
       const fid = formId && forms[formId] ? formId : saved.form && forms[saved.form] ? saved.form : jam.forms.find((id) => forms[id]);
       const melId = jam.melodies && jam.melodies[fid];
       const [melody, ending] = await Promise.all([melId ? get(`melodies/${melId}.json`) : null, forms[fid].ending ? loadExercise(forms[fid].ending) : null]);
-      document.title = `${t('sessTitle')} · Jazzlab`;
-      cleanup = renderSession(root, { jam, forms, patterns, fid, melody, ending, licks });
+      document.title = `${t('bandTitle')} · Jazzlab`;
+      cleanup = renderBand(root, { jam, forms, patterns, fid, melody, ending, licks });
     } else {
       const { index } = await content();
       const chapters = chaptersOf(index);
