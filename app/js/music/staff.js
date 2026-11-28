@@ -216,10 +216,10 @@ export function createStaff(svg, ex, opts = {}) {
       });
     });
   });
-  o += '<g class="ghost" style="opacity:0"></g>';
+  o += '<g class="ghost" style="opacity:0"></g><g class="wrong"></g>';
   svg.setAttribute('viewBox', `0 ${crop[0]} ${W} ${crop[1]}`);
   svg.innerHTML = o;
-  const band = svg.querySelector('.band'), ghostEl = svg.querySelector('.ghost');
+  const band = svg.querySelector('.band'), ghostEl = svg.querySelector('.ghost'), wrongEl = svg.querySelector('.wrong');
   if (opts.onPick) svg.querySelectorAll('.nt').forEach((g) => g.addEventListener('click', () => opts.onPick(+g.dataset.i)));
   let ghostT = 0, cursor = 0;
 
@@ -238,14 +238,24 @@ export function createStaff(svg, ex, opts = {}) {
     clearMarks() { svg.querySelectorAll('.nt.ok,.nt.meh,.nt.bad').forEach((g) => g.classList.remove('ok', 'meh', 'bad')); },
     /** Grey note showing where a pressed key sits on the staff. */
     ghost(m) {
-      const n = midiToName(m), st = m >= 60 ? 't' : 'b', d = dia(n), y = yOf(d, st);
-      const x = xOf(Math.floor(cursor / per), cursor % per) + SV.SLOT * 0.5 + 4;
-      let g = ledgers(x, d, st);
-      if (accOf(n)) g += accSVG(accOf(n), x, y);
-      g += `<ellipse cx="${x}" cy="${y}" rx="6.3" ry="4.6" transform="rotate(-20 ${x} ${y})" fill="currentColor"/>`;
-      g += `<text x="${x + 10}" y="${y - 8}">${noteName(n, names === 'off' ? 'en' : names)}</text>`;
-      ghostEl.innerHTML = g; ghostEl.style.opacity = 1;
+      ghostEl.innerHTML = noteAtCursor(m); ghostEl.style.opacity = 1;
       clearTimeout(ghostT); ghostT = setTimeout(() => { ghostEl.style.opacity = 0; }, 2200);
-    }
+    },
+    /** A wrong press (wait mode): a red note with its name at the cursor, the same place as ghost(); it stays until
+     *  clearWrong(), and the next wrong press replaces it. Hides the grey ghost of the same press. */
+    wrong(m) {
+      clearTimeout(ghostT); ghostEl.style.opacity = 0;
+      wrongEl.innerHTML = noteAtCursor(m);
+    },
+    clearWrong() { wrongEl.innerHTML = ''; }
   };
+  function noteAtCursor(m) {
+    const n = midiToName(m), st = m >= 60 ? 't' : 'b', d = dia(n), y = yOf(d, st);
+    const x = xOf(Math.floor(cursor / per), cursor % per) + SV.SLOT * 0.5 + 4;
+    let g = ledgers(x, d, st);
+    if (accOf(n)) g += accSVG(accOf(n), x, y);
+    g += `<ellipse cx="${x}" cy="${y}" rx="6.3" ry="4.6" transform="rotate(-20 ${x} ${y})" fill="currentColor"/>`;
+    g += `<text x="${x + 10}" y="${y - 8}">${noteName(n, names === 'off' ? 'en' : names)}</text>`;
+    return g;
+  }
 }

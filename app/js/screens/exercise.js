@@ -164,6 +164,7 @@ export function renderExercise(root, { ex, rerender }) {
   // ---------- rendering ----------
   function nextOnset(i, hd) { for (let k = 1; k <= N; k++) { const s = steps[(i + k) % N]; if (s[hd]) return s[hd]; } return null; }
   function render(i) {
+    if (i !== st.step) staff.clearWrong(); // a wrong press is drawn at the cursor: it goes when the cursor moves
     st.step = i;
     const s = steps[i];
     barEl.textContent = `${t('bar')} ${s.bar + 1} ${t('of')} ${ex.bars.length}`;
@@ -366,7 +367,7 @@ export function renderExercise(root, { ex, rerender }) {
   /** Grace notes are optional: pressing them is never a mistake. */
   const graceAt = (i) => { const s = steps[i], set = new Set(); ['rh', 'lh'].forEach((hd) => { const e = s[hd]; if (e && e.grace && handOn(hd)) set.add(toMidi(e.grace)); }); return set; };
   const expectedAt = (i) => { const s = steps[i], set = new Set(); ['rh', 'lh'].forEach((hd) => { const e = s[hd]; if (e && handOn(hd)) e.notes.forEach((n) => set.add(toMidi(n))); }); return set; };
-  function resetScores() { waitSt = { ok: 0, bad: 0, done: false, stepBad: false, clean: true }; waitGot.clear(); clearMarks(); exp = []; tSt = null; }
+  function resetScores() { waitSt = { ok: 0, bad: 0, done: false, stepBad: false, clean: true }; waitGot.clear(); clearMarks(); staff.clearWrong(); exp = []; tSt = null; }
   function toPlayable() { for (let k = 0; k < N; k++) { const j = (st.step + k) % N; if (expectedAt(j).size) { if (j !== st.step) render(j); return true; } } return false; }
 
   function handleNote(m, ts) {
@@ -380,10 +381,11 @@ export function renderExercise(root, { ex, rerender }) {
     if (!expectedAt(st.step).size && !toPlayable()) return;
     const need = expectedAt(st.step);
     if (!need.has(m) && graceAt(st.step).has(m)) { kb.flash(m, 'ok'); return; }
-    if (!need.has(m)) { waitSt.bad++; waitSt.stepBad = true; waitSt.clean = false; kb.flash(m, 'bad'); showWaitFb(`${t('wrongNote')}: ${noteName(midiToName(m), nameMode(settings, 'text'))}`); return; }
+    if (!need.has(m)) { waitSt.bad++; waitSt.stepBad = true; waitSt.clean = false; kb.flash(m, 'bad'); staff.wrong(m); showWaitFb(`${t('wrongNote')}: ${noteName(midiToName(m), nameMode(settings, 'text'))}`); return; }
     waitGot.add(m); kb.flash(m, 'ok');
     if (![...need].every((x) => waitGot.has(x))) { showWaitFb(); return; }
-    waitSt.ok++; staff.mark(st.step, waitSt.stepBad ? 'bad' : 'ok'); waitSt.stepBad = false; waitGot.clear();
+    // the step is done: the red note goes, the step turns green even after a wrong press (waitSt still counts it)
+    waitSt.ok++; staff.clearWrong(); staff.mark(st.step, 'ok'); waitSt.stepBad = false; waitGot.clear();
     let j = st.step + 1;
     for (; j < N; j++) if (expectedAt(j).size) break;
     if (j >= N) {

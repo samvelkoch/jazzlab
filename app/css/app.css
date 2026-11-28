@@ -224,6 +224,7 @@ svg.staff { width: 100%; height: 100%; display: block; }
 .staff .band { fill: var(--band); }
 .staff .ghost { color: var(--muted); transition: opacity .4s; }
 .staff .ghost text { font: 700 12px var(--body); fill: var(--fg); }
+.staff .wrong { color: var(--bad); } .staff .wrong text { font: 700 12px var(--body); fill: var(--bad); } /* a wrong press, until the right key */
 
 /* ---------- keyboard (every screen that draws keys) ----------
    Flat: white keys with 1px ink separators, ink black keys, a 2px ink frame; light in both themes.
