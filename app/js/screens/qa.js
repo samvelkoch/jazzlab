@@ -17,7 +17,8 @@ import { store, updateEx, exProgress, markActive, idle, scheduleReview } from '.
 import { createKeyboard } from '../music/keyboard.js';
 import { noteName } from '../music/notes.js';
 import { lickNotes, lickSpell, patternBar } from '../music/forms.js';
-import { scoreRepeat, keyHint, beatKey, homeCheck, varyCheck } from '../music/lickfb.js';
+import { scoreRepeat, keyHint, beatKey, homeCheck, varyCheck, phraseSteps } from '../music/lickfb.js';
+import { createStepRibbon, runSteps } from '../music/stepribbon.js';
 import * as audio from '../music/audio.js';
 import { groove } from '../music/drums.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
@@ -55,6 +56,7 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
     bpm: store.get('tempo:' + itemId, answer.tempo || form.tempo || 66),
     swing: answer.swing !== undefined ? !!answer.swing : !!form.swing,
     playing: false, streak: 0, own: 0, vary: 0, result: null,
+    vi: 0, // answer / vary: the step of your phrase shown on the keys and the ribbon (step 1 at rest; «Показать» moves it)
     ear: null // { order: [{lick, notes}], k, picks: [true|false], answered }
   };
   const midiOn = () => midiState().connected;
@@ -95,7 +97,11 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
 
   const panel = h('section.panel.imppanel.lickpanel', null, h('div.rhead', null, h('div.lqtitles', null, title, sub), h('div.grow'), dots), intro, earBox, formBox);
   const kbEl = h('div');
-  const kbPanel = h('section.panel.kbpanel', null, kbEl);
+  // your phrase as a step ribbon under the keys (answer, vary) and «Показать»: it once, slowly, now moving along it
+  const ribEl = h('div');
+  const showBtn = h('button.showbtn', { type: 'button', title: t('showPhraseTitle'), 'aria-pressed': 'false', onclick: () => (showRun ? stopShow(true) : startShow()) }, t('showPhrase'));
+  const ribbonBar = h('div.ribbonbar', null, ribEl, showBtn);
+  const kbPanel = h('section.panel.kbpanel', null, kbEl, ribbonBar);
   const bpmOut = h('output.bpm');
   const tempoBox = h('div.stepper', null,
     h('button', { type: 'button', 'aria-label': t('slower'), onclick: () => setBpm(st.bpm - 4) }, '−'), bpmOut,
@@ -123,12 +129,21 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   audio.preloadPiano(36, hi + 4);
   const kb = createKeyboard(kbEl, [lo - 1, hi + 1], { names: nameMode(settings, 'key'), exact: true, onPress: (m) => { audio.ensureAudio(); play1(m, audio.now() + 0.01, 0.5, 0.55); if (!midiOn()) input(m, performance.now()); } });
   const homeKeys = () => { const out = []; for (let m = lo - 1; m <= hi + 1; m++) if (m % 12 === 0) out.push(m); return out; };
+  const ribbon = createStepRibbon(ribEl, { onPick: (i) => { stopShow(true); st.vi = i; paintKeys(); } });
+  const nm = (e) => (names ? noteName(e.name || lickSpell(e.m, e.deg), names) : '');
+  ribbon.set(phraseSteps(aNotes, nm));
+  let showRun = null; // «Показать» running: { stop, k }
+  const phraseStage = () => st.stage === 'answer' || st.stage === 'vary';
+  /** answer / vary: the keys show only now (solid + finger) and next (tint) of your phrase, the ribbon its order */
   function paintKeys(extra) {
     kb.hint({});
-    if (st.stage === 'answer' || st.stage === 'vary') {
+    ribbonBar.hidden = !phraseStage();
+    if (phraseStage()) {
       kb.mark({});
-      const uniq = [...new Map(aNotes.map((e) => [e.m, e])).values()];
-      kb.show({ rh: { notes: uniq.map((e) => lickSpell(e.m, e.deg)), f: uniq.map((e) => e.f) }, lh: null }, { rh: null, lh: null }, 'both');
+      const i = Math.min(showRun ? Math.max(0, showRun.k) : st.vi, aNotes.length - 1), cur = aNotes[i], nx = aNotes[i + 1];
+      const sp = (e) => lickSpell(e.m, e.deg);
+      kb.show({ rh: { notes: [sp(cur)], f: [cur.f] }, lh: null }, { rh: nx && nx.m !== cur.m ? { notes: [sp(nx)], f: [nx.f] } : null, lh: null }, 'rh');
+      ribbon.setCurrent(i);
       return;
     }
     kb.show({ rh: null, lh: null }, { rh: null, lh: null }, 'both');
@@ -184,8 +199,9 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   }
   function setStage(sid, keep) {
     if (st.playing) stop();
+    stopShow(true);
     st.stage = sid; if (!keep) store.set('qaStage:' + itemId, sid);
-    st.streak = 0; st.result = null; st.ear = null;
+    st.streak = 0; st.result = null; st.ear = null; st.vi = 0;
     title.textContent = T('qaT_' + sid); sub.textContent = T('qaS_' + sid);
     footHint.textContent = T('qaF_' + sid);
     resBox.replaceChildren();
@@ -204,6 +220,28 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   }
   const swingOff = () => { const beat = 60 / st.bpm; return st.swing ? beat * 2 / 3 : beat / 2; };
   const slotTime = (t0, slot) => t0 + Math.floor(slot / 2) * (60 / st.bpm) + (slot % 2 ? swingOff() : 0);
+
+  // ---------- «Показать»: your phrase once in its rhythm at ~65% of the tempo; sound, now and the ribbon together ----------
+  function startShow() {
+    if (st.playing) stop();
+    stopShow(true);
+    if (!audio.ensureAudio()) return;
+    const beat = 60 / Math.max(40, Math.round(st.bpm * 0.65)), off = st.swing ? beat * 2 / 3 : beat / 2, t0 = audio.now() + 0.15;
+    const times = aNotes.map((e) => t0 + Math.floor(e.t / 2) * beat + (e.t % 2 ? off : 0));
+    aNotes.forEach((e, i) => play1(e.m, times[i], e.stac ? Math.min(off * 0.6, 0.2) : off * e.d * 0.95, 0.6));
+    const last = aNotes.length - 1, end = times[last] + off * aNotes[last].d + 0.3;
+    showRun = { k: -1, stop: null };
+    showBtn.setAttribute('aria-pressed', 'true'); showBtn.textContent = t('stop');
+    showRun.stop = runSteps(times, end, audio.now, (k) => { if (!showRun) return; showRun.k = k; paintKeys(); markActive(); }, () => stopShow(false));
+  }
+  function stopShow(hush) {
+    if (!showRun) return;
+    const r = showRun; showRun = null;
+    if (r.stop) r.stop();
+    if (hush) { audio.hush(); silence(); }
+    showBtn.setAttribute('aria-pressed', 'false'); showBtn.textContent = t('showPhrase');
+    paintKeys(); idle();
+  }
 
   // ---------- stage 1: question or answer, by ear ----------
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -269,6 +307,7 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   const pairOf = (bar) => Math.floor((bar % 12) / 2); // 0..5, odd = you
   function play() {
     if (!audio.ensureAudio() || st.playing) return;
+    stopShow(true);
     st.playing = true; st.result = null; screen.classList.add('playing');
     lhs = bars.map((b) => (pattern ? patternBar(pattern, b) : []));
     const beat = 60 / st.bpm; let t0 = audio.now() + 0.12;
@@ -344,6 +383,7 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   const tols = () => { const e8 = 60 / st.bpm / 2; return { win: Math.min(Math.max(e8 * 0.45, 0.09), 0.25), tight: Math.min(Math.max(e8 * 0.2, 0.04), 0.08), near: e8 * 1.1 }; };
   function input(m, ts) {
     markActive();
+    if (showRun) { stopShow(true); return; } // a key during «Показать» only stops it: it is never judged
     if (st.stage === 'ear' || !st.playing) return;
     const T = audio.toAudioTime(ts);
     if (ans) ans.taps.push({ t: T, m });
@@ -426,6 +466,7 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   return () => {
     if (footRO) footRO.disconnect();
     if (st.playing) stop();
+    stopShow(true);
     clearTimeout(earTimer);
     offNote(); document.removeEventListener('keydown', onKey);
     header.querySelectorAll('.chip').forEach((c) => c._cleanup && c._cleanup());
