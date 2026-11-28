@@ -21,7 +21,7 @@ import { scoreRepeat, keyHint, beatKey, homeCheck, varyCheck, phraseSteps } from
 import { createStepRibbon, runSteps } from '../music/stepribbon.js';
 import { createPhraseStaff } from '../music/phrasestaff.js';
 import * as audio from '../music/audio.js';
-import { groove } from '../music/drums.js';
+import { groove } from '../music/beat.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
 
 const PER = 8;

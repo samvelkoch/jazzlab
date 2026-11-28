@@ -29,7 +29,7 @@ export function saveBand(patch) { const b = { ...loadBand(), ...patch }; store.s
 /** jam = content/jam.json, forms = { id: form } (every id of jam.forms), patterns = the styles' patterns, fid = the form,
  *  melody / ending / licks = what the partner mode needs (see session.js). Returns the cleanup function. */
 export function renderBand(root, { jam, forms, patterns, fid, melody, ending, licks }) {
-  const styles = jam.styles.map((s) => resolveStyle(s, patterns));
+  const styles = jam.styles.map((s) => resolveStyle(s, patterns, jam.grooves));
   const packs = jam.packs || [{ id: 'all', title: { ru: '', en: '' }, styles: styles.map((s) => s.id) }];
   const form = forms[fid];
   let band = loadBand();

@@ -566,27 +566,54 @@ hand. Nothing is judged, recorded or written to progress. Generator `app/js/musi
   "forms": [ids of content/forms, in menu order],
   "melodies": { "<formId>": "<content/melodies id>" },                  // optional: the tune of a form, the jam session's head
   "simple": { "<formId>": { "palette": <as solo.palette> } },          // «одна гамма»; a form without one has only «по аккордам»
-  "styles": [ { "id", "title": {ru,en}, "does": {ru,en} (one line: the feel and what the band plays), "tempo", "swing", "drums": "swing" | "straight" | "bossa", "drumGain", "walk",
+  "grooves": { "<id>": { "grid": 8 | 12 | 16, "bars": 1 | 2, "fill"?: "rim",
+                         "hits": [ { "<kind>": [[t, vel], …], … } per bar ] } },
+  "styles": [ { "id", "title": {ru,en}, "does": {ru,en} (one line: the feel and what the band plays), "tempo", "swing",
+                "drums": "<grooves id>", "drumGain", "walk", "grids"?: { "bass"?, "comp"?, "pad"? } (8 | 12 | 16, default 8),
+                "compVoice"?: "piano" | "organ" | "guitar" | "vibes", "padVoice"? (default: compVoice),
                 "bass": [ { "id", "level": 1..3, "pattern": "<content/patterns id>" } | { "id", "level", "events": [{ "t", "d", "deg", "stac"? }] } ],
-                "comp": [ { "id", "level", "bars"?: 2, "events": [{ "t", "d", "bar"?: 0 | 1, "note"?: 0 | 1 }] } ] } ] }
+                "comp": [ { "id", "level", "bars"?: 2, "events": [{ "t", "d", "bar"?: 0 | 1, "note"?: 0 | 1 }] } ],
+                "pad"?: [ same shape as comp ] } ] }
 ```
+
+- **Layer grids.** Every layer has its own grid of slots per 4/4 bar: 8 (eighths), 12 (triplet eighths), 16 (sixteenths).
+  The drums take the grid of their groove, bass / comp / pad the style's `grids` (default 8). An event's `t` and `d`
+  are in its layer's slots, `t + d <= grid`; a slot sounds at `t / grid` of the bar. `swing` (long-short eighths: the
+  off-beat on the last triplet of the beat) applies to grid-8 layers only. A walking bass (`walk`) is always grid 8; a
+  `pattern` bass cell (patterns are in eighths) only on a grid-8 bass. What the learner sees stays in eighths: the
+  partner's phrases, the palettes, the form strip, the turns. The screens play a bar as 48 ticks (`TICKS`, `slotTick`,
+  `bandEvents` in `music/jam.js`); a note carries its `grid` and its tick `at`.
+- **Grooves** (`music/drums.js`, pure: `grooveBar`, `grooveErrors`): `hits` holds one object per bar (`bars` of them),
+  each kind a list of `[t, vel]` on the groove's grid, `vel` 0..1 (scaled by the style's `drumGain` and the volume). A
+  two-bar groove alternates by bar parity from the start of the run (the bossa clave). `fill: "rim"` = a latin fill (rim
+  clicks; `bossa` too), else kick + hi-hat. Kinds (`audio.drum`, synthesized): `ride`, `hat` (foot), `kick`, `rim`,
+  `shaker`, `snare`, `brush` (swish), `tap` (brush tap), `clap`, `tom`, `cross` (cross-stick), `surdo`. The grooves
+  `swing`, `straight`, `bossa` are the drummer of before, hit for hit; the exercise screens play the same three from
+  `BASIC_GROOVES` (`music/drums.js`, through `music/beat.js`), which `tests/jam.test.mjs` pins to the same output.
+- **Voices.** `compVoice` / `padVoice` name the comp's / pad's instrument; `voiceFor` falls back to the piano while a
+  voice has no samples (all but the piano until part C3). A pad cell holds the same voice-led shell as the comp, quiet
+  (velocity 0.16 against the comp's 0.32), in C3..B3 (the octave below middle C).
+- Review aid: `node scripts/print_grooves.mjs [styleId …]` prints every style as ASCII grids (drums per kind, each bass,
+  comp and pad cell) on the bar's 48 ticks.
 
 - `forms` must list every file of `content/forms` (checked by `tests/jam.test.mjs`). `simple` palettes are the solos'
   palettes: the blues scale in C (the three blues forms), `bossa-minor` (Blue Bossa), `std-key` (the standard in F).
-- A bass cell is one bar: `t` 0..7 (eighths), `d` in eighths, `t + d <= 8` (no ties), `deg` = semitones above the chord root,
+- A bass cell is one bar: `t` 0..grid-1, `d` in the same slots, `t + d <= grid` (no ties), `deg` = semitones above the chord root,
   fitted by `fitDeg`, root at MIDI `36 + pc` (C2..B2). Every bass cell has `deg: 0` at `t: 0`. A `pattern` cell takes the
   pattern's single-degree events (chords of a pattern are dropped). `walk: true` = no bass cells: a generated walking bass
   (four quarters, root on 1, steps / thirds, an approach on 4 into the next root; within MIDI 33..52, leaps of 7 or less).
 - A comp cell says when the shell (3rd + 7th; a 6th chord: 3rd + 6th) sounds, voice-led with `leadPair` in C3..B3.
   `events: []` = a silent bar. `bars: 2` + `bar` per event = a two-bar rhythm (bossa c3). `note: 0 | 1` = only the lower /
   upper note of the shell (the ballad's slow arpeggio).
-- Two-chord bars: an event that crosses beat 3 is cut there and restarts on the second chord; the first bass note from
-  beat 3 on is the second chord's root.
+- Two-chord bars: an event that crosses beat 3 (slot grid / 2) is cut there and restarts on the second chord; the first
+  bass note from beat 3 on is the second chord's root.
 - Cells are chosen per block of 4 bars (variety «мало»: always the first cell of each layer) or 2 bars (variety «много»:
   random among the cells with `level <= 1 + chorus`, capped at 3, never the same cell twice in a row). A drum fill on the
   last bar of each chorus (and, with «много», now and then on the last bar of a 4-bar block).
-- Styles: `slow-blues`, `swing` (walking bass), `boogie`, `bossa`, `ballad`; packs `blues` (slow-blues, boogie), `swing`
-  (swing, ballad), `bossa` (bossa). Default style of a form: `bossa` for a bossa form, `slow-blues` for a 12-bar form, else
+- Styles and packs: `blues` — `slow-blues` «Медленный 12/8» (grid 12), `shuffle`, `boogie`, `nola` «Новый Орлеан» (drums
+  grid 16), `gospel` (grid 12, organ), `funk-blues` (grid 16, organ); `swing` — `two-feel`, `swing` (walking bass),
+  `fast-swing`, `ballad` «Баллада щётками» (brush kit), `organ-trio`; `bossa` — `bossa` (guitar), `slow-bossa` (vibes
+  pad), `samba` (grid 16, surdo). A cell chosen per block also picks the pad's cell (`padCell`). Default style of a form: `bossa` for a bossa form, `slow-blues` for a 12-bar form, else
   `swing`. Style, form, variety and tempo change only while stopped. Check: `node tests/jam.test.mjs`.
 
 ### С партнёром (jam session)

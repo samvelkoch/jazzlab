@@ -2,7 +2,9 @@
 // band (music/jam.js) holds the form, a partner (tenor sax, clarinet, a second pianist, the double bass or the drummer) and the learner take turns.
 // Formats: «Вопрос — ответ» (2 + 2 bars), «Четвёрки» (partner, you, drums, you), «Сессия» (head, partner solo, your solo,
 // fours, head and ending; it stops by itself). Whose turn and what the partner plays: music/session.js (pure).
-// Nothing is judged or recorded. Scheduling as jam.js: a look-ahead loop (25 ms timer, 150 ms ahead) on the audio clock.
+// Nothing is judged or recorded. Scheduling as jam.js: a look-ahead loop (25 ms timer, 150 ms ahead) on the audio clock,
+// each bar walked in 48 ticks; the band's layers on their own grids (bandEvents), the partner, the drum turns and the
+// ending in eighths (grid 8, swung with the style).
 // Form, style, tempo and volume belong to the band screen (ctx.st); this mode owns the partner and the format.
 import { h } from '../ui.js';
 import { t } from '../i18n.js';
@@ -10,14 +12,12 @@ import { store, markActive, idle } from '../store.js';
 import { nameMode } from '../music/names.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { paletteAt } from '../music/solo.js';
-import { makeChorus, fillHits, endKeys } from '../music/jam.js';
+import { makeChorus, endKeys, bandEvents, voiceFor, slotTick, TICKS } from '../music/jam.js';
 import { turnAt, partnerTurn, drumTurn, endingOf, sessionBars, sessionMinutes, PARTNERS, FORMATS } from '../music/session.js';
-import { groove } from '../music/drums.js';
 import * as audio from '../music/audio.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
 import { paletteMarks, VOL, KB_LO, KB_HI } from './jam.js';
 
-const PER = 8;
 const fill = (s, v) => Object.entries(v).reduce((a, [k, x]) => a.split(`{${k}}`).join(String(x)), s);
 
 /** Mount «С партнёром» into the band screen. ctx (band.js): { st: { style, vol, bpm }, bpmOf, band, save, jam, form,
@@ -130,6 +130,11 @@ export function mountPartner(ctx) {
   }
   // the bass line is always the double bass, from the speakers like the drums, also when the chords go to a connected MIDI piano
   function bass1(m, time, dur, v) { audio.bassNote(m, time, dur, v); }
+  // the comp and the pad: the style's voice (organ, guitar, vibes from C3 on), the piano until it has loaded
+  function chord1(part, m, time, dur, v) {
+    const voice = voiceFor(part === 'pad' ? run.style.padVoice || run.style.compVoice : run.style.compVoice, audio.voiceReady);
+    if (voice === 'piano') play1(m, time, dur, v); else audio.voiceNote(voice, m, time, dur, v);
+  }
   function partnerNote(m, time, dur, v) {
     if (run.partner === 'drums') return; // the drummer has no notes: his turns are drum fills
     if (run.partner === 'sax') audio.saxNote(m, time, dur, v); else if (run.partner === 'clarinet') audio.clarinetNote(m, time, dur, v);
@@ -138,7 +143,7 @@ export function mountPartner(ctx) {
   }
 
   // ---------- transport ----------
-  let timer = 0, raf = 0, g = 0, beatTime = 0, queue = [], run = null, sentMidi = false;
+  let timer = 0, raf = 0, g = 0, queue = [], run = null, sentMidi = false;
   function start() {
     if (run || !audio.ensureAudio()) return;
     const bpm = bpmOf(), beat = 60 / bpm;
@@ -147,11 +152,12 @@ export function mountPartner(ctx) {
     t0 += 4 * beat;
     const inst = PARTNERS[st.partner];
     run = {
-      t0, beat, style: st.style, format: st.format, partner: st.partner, swingOff: st.style.swing ? beat * 2 / 3 : beat / 2,
-      ctx: { bars, inst, licks, blues, melody }, ch: {}, pn: {}, made: new Set(), dt: {},
+      t0, beat, barLen: 4 * beat, style: st.style, format: st.format, partner: st.partner,
+      ctx: { bars, inst, licks, blues, melody }, ch: {}, pn: {}, made: new Set(), dt: {}, ev: [], ei: 0,
       end: st.format === 'session' ? { at: sessionBars(NB), ...endingOf(bars, ending, inst) } : null
     };
-    g = 0; beatTime = t0; sentMidi = false;
+    [st.style.compVoice, st.style.padVoice].forEach((v) => { if (v && v !== 'piano') audio.preloadVoice(v); }); // C3: the sample sets
+    g = 0; sentMidi = false;
     ctx.onRun(true);
     timer = setInterval(schedule, 25); schedule(); raf = requestAnimationFrame(tick);
   }
@@ -165,52 +171,71 @@ export function mountPartner(ctx) {
     if (tn.who === 'partner' && !drummer) partnerTurn(run.ctx, run.format, a, Math.random).forEach((e) => { (run.pn[e.bar] = run.pn[e.bar] || []).push(e); });
     if (drummer) run.dt[a] = drumTurn(run.style, tn.turnLen, Math.random);
   }
+  /** The events of absolute bar absBar on its 48 ticks: { at, play(time) } sorted by at. */
+  function barPlan(absBar) {
+    // the volume is read when a note plays, so a change follows at once
+    const r = run, sw = !!r.style.swing, vg = () => VOL[st.vol - 1], dg = () => vg() * (r.style.drumGain == null ? 1 : r.style.drumGain);
+    const at8 = (t) => slotTick(t, 8, sw);
+    const noteDur = (d) => d * r.beat / 2 * 0.92;
+    const dur = (e) => (e.stac ? Math.min(r.beat * 0.5, 0.25) : e.len * r.barLen * 0.92);
+    const out = [];
+    const band = (e) => {
+      if (e.part === 'drums') return (time) => audio.drum(e.kind, time, e.v * dg());
+      if (e.part === 'bass') return (time) => bass1(e.m, time, dur(e), e.v * vg());
+      return (time) => chord1(e.part, e.m, time, dur(e), e.v * vg());
+    };
+    if (r.end && absBar >= r.end.at) { // the ending of a session: groove through its bars, beat 1 only on the last
+      const e = absBar - r.end.at, last = e === r.end.bars - 1;
+      bandEvents(r.style, null, absBar).forEach((x) => { if (!last || x.at === 0) out.push({ at: x.at, play: band(x) }); });
+      r.end.band[e].forEach((n) => out.push({ at: at8(n.t), play: (time) => play1(n.m, time, noteDur(n.d), n.v * vg()) }));
+      r.end.partner[e].forEach((n) => out.push({ at: at8(n.t), play: (time) => partnerNote(n.m, time, noteDur(n.d), n.v) }));
+      return out.sort((a, b) => a.at - b.at);
+    }
+    const bar = absBar % NB, chorus = Math.floor(absBar / NB), cb = r.ch[chorus].bars[bar];
+    const tn = turnAt(r.format, NB, absBar);
+    if (tn.who === 'drums' || (tn.who === 'partner' && r.partner === 'drums')) { // the drummer: the chords rest
+      bandEvents(r.style, null, absBar).forEach((x) => out.push({ at: x.at, play: band(x) }));
+      const dt = r.dt[tn.turnStart];
+      if (dt && dt[absBar - tn.turnStart]) dt[absBar - tn.turnStart].hits.forEach((x) => out.push({ at: at8(x.t), play: (time) => audio.drum(x.kind, time, x.v * dg()) }));
+      // a short turn is the drummer alone; over a whole chorus the bass keeps walking, so the form stays audible
+      if (tn.turnLen > 4) bandEvents(r.style, cb, absBar, { groove: false, fill: false }).forEach((x) => { if (x.part === 'bass') out.push({ at: x.at, play: band(x) }); });
+    } else {
+      const bassSolo = tn.who === 'partner' && r.partner === 'bass'; // the band's bass line rests while the bass has the turn
+      bandEvents(r.style, cb, absBar).forEach((x) => { if (!(bassSolo && x.part === 'bass')) out.push({ at: x.at, play: band(x) }); });
+    }
+    (r.pn[absBar] || []).forEach((n) => out.push({ at: at8(n.t), play: (time) => partnerNote(n.m, time, noteDur(n.d) * (r.partner === 'piano' ? 1 : 1.04), n.v) }));
+    return out.sort((a, b) => a.at - b.at);
+  }
   function schedule() {
     if (!run) return;
-    const r = run, now = audio.now(), ahead = now + 0.15, vg = VOL[st.vol - 1], dg = vg * (r.style.drumGain == null ? 1 : r.style.drumGain);
-    const gr = (slot, time, barG) => groove(slot, time, { swing: r.style.drums === 'swing', style: r.style.drums === 'bossa' ? 'bossa' : null, bar: barG, gain: dg });
-    const noteDur = (d) => d * r.beat / 2 * 0.92;
+    const r = run, now = audio.now(), ahead = now + 0.15;
     for (;;) {
-      const slot = g % PER, absBar = Math.floor(g / PER);
-      const time = beatTime + (slot % 2 ? r.swingOff : 0);
+      const k = g % TICKS, absBar = Math.floor(g / TICKS);
+      const time = r.t0 + (absBar + k / TICKS) * r.barLen;
       if (time > ahead) break;
-      if (r.end && absBar >= r.end.at) { // the ending of a session: groove through its bars, beat 1 only on the last, then the end
-        const e = absBar - r.end.at;
-        if (e >= r.end.bars) { queue.push({ t: time, finish: true }); clearInterval(timer); timer = 0; return; }
-        const last = e === r.end.bars - 1;
-        if (time >= now - 0.03) {
-          if (!last || slot === 0) gr(slot, time, absBar);
-          r.end.band[e].forEach((n) => { if (n.t === slot) play1(n.m, time, noteDur(n.d), n.v * vg); });
-          r.end.partner[e].forEach((n) => { if (n.t === slot) partnerNote(n.m, time, noteDur(n.d), n.v); });
-          if (slot === 0) queue.push({ t: time, endBar: e });
-          if (slot === 0 || slot === 4) queue.push({ t: time, pal: [0, 0] });
+      const ending = r.end && absBar >= r.end.at;
+      if (k === 0) {
+        if (ending && absBar - r.end.at >= r.end.bars) { queue.push({ t: time, finish: true }); clearInterval(timer); timer = 0; return; }
+        if (!ending) {
+          const bar = absBar % NB, chorus = Math.floor(absBar / NB);
+          if (!r.ch[chorus]) r.ch[chorus] = gen(chorus);
+          if (bar === NB - 1 && !r.ch[chorus + 1]) { r.ch[chorus + 1] = gen(chorus + 1); delete r.ch[chorus - 1]; }
+          prepare(turnAt(r.format, NB, absBar).turnStart); delete r.pn[absBar - 2];
         }
-      } else {
-        const bar = absBar % NB, chorus = Math.floor(absBar / NB);
-        if (!r.ch[chorus]) r.ch[chorus] = gen(chorus);
-        if (slot === 0 && bar === NB - 1 && !r.ch[chorus + 1]) { r.ch[chorus + 1] = gen(chorus + 1); delete r.ch[chorus - 1]; }
-        const tn = turnAt(r.format, NB, absBar);
-        if (slot === 0) { prepare(tn.turnStart); delete r.pn[absBar - 2]; }
-        if (time >= now - 0.03) {
-          const cb = r.ch[chorus].bars[bar];
-          gr(slot, time, absBar);
-          if (tn.who === 'drums' || (tn.who === 'partner' && r.partner === 'drums')) { // the drummer: the chords rest
-            const dt = r.dt[tn.turnStart];
-            if (dt && dt[absBar - tn.turnStart]) dt[absBar - tn.turnStart].hits.forEach((x) => { if (x.t === slot) audio.drum(x.kind, time, x.v * dg); });
-            // a short turn is the drummer alone; over a whole chorus the bass keeps walking, so the form stays audible
-            if (tn.turnLen > 4) cb.notes.forEach((n) => { if (n.part === 'bass' && n.t === slot) bass1(n.m, time, n.stac ? Math.min(r.beat * 0.5, 0.25) : noteDur(n.d), n.v * vg); });
-          } else {
-            if (cb.fill) fillHits(r.style, slot).forEach((x) => audio.drum(x.kind, time, x.v * dg));
-            const bassSolo = tn.who === 'partner' && r.partner === 'bass'; // the band's bass line rests while the bass has the turn
-            cb.notes.forEach((n) => { if (n.t === slot && !(bassSolo && n.part === 'bass')) (n.part === 'bass' ? bass1 : play1)(n.m, time, n.stac ? Math.min(r.beat * 0.5, 0.25) : noteDur(n.d), n.v * vg); });
-          }
-          (r.pn[absBar] || []).forEach((n) => { if (n.t === slot) partnerNote(n.m, time, noteDur(n.d) * (r.partner === 'piano' ? 1 : 1.04), n.v); });
-          if (slot === 0) queue.push({ t: time, bar: absBar });
-          if (slot === 0 || slot === 4) queue.push({ t: time, pal: [bar, slot] });
-          if (slot % 2 === 0) queue.push({ t: time, beat: true });
+        r.ev = barPlan(absBar); r.ei = 0;
+      }
+      const live = time >= now - 0.03; // a tick already in the past (a throttled background tab) is skipped, not played late
+      while (r.ei < r.ev.length && r.ev[r.ei].at <= k) { const e = r.ev[r.ei++]; if (live) e.play(time); }
+      if (live) {
+        if (ending) {
+          if (k === 0) queue.push({ t: time, endBar: absBar - r.end.at });
+          if (k % 24 === 0) queue.push({ t: time, pal: [0, 0] });
+        } else {
+          if (k === 0) queue.push({ t: time, bar: absBar });
+          if (k % 24 === 0) queue.push({ t: time, pal: [absBar % NB, k / 6] });
+          if (k % 12 === 0) queue.push({ t: time, beat: true });
         }
       }
-      if (slot % 2) beatTime += r.beat;
       g++;
     }
   }

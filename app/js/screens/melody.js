@@ -13,7 +13,7 @@ import { noteName } from '../music/notes.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { melodyNotes, patternBars } from '../music/forms.js';
 import * as audio from '../music/audio.js';
-import { groove } from '../music/drums.js';
+import { groove } from '../music/beat.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
 
 const PER = 8; // eighths per bar
