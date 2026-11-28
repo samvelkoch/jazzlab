@@ -2,7 +2,7 @@
   "$format": "jazzlab-jam/2",
   "packs": [
     {"id": "blues", "title": {"ru": "Блюз", "en": "Blues"}, "styles": ["slow-blues", "shuffle", "boogie", "nola", "gospel", "funk-blues"]},
-    {"id": "swing", "title": {"ru": "Свинг", "en": "Swing"}, "styles": ["two-feel", "swing", "fast-swing", "ballad", "organ-trio"]},
+    {"id": "swing", "title": {"ru": "Свинг", "en": "Swing"}, "styles": ["swing", "two-feel", "fast-swing", "ballad", "organ-trio"]},
     {"id": "bossa", "title": {"ru": "Босса", "en": "Bossa"}, "styles": ["bossa", "slow-bossa", "samba"]}
   ],
   "forms": ["blues-c", "blues-c-ta", "tinroof-c", "blue-bossa", "corcovado-c", "ipanema-f", "wave-d", "std-f", "aim-f", "bbb-g", "hsr-f", "sgb-f", "tft-f"],
