@@ -195,6 +195,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     if (st.playing) stop();
     stopShow(true);
     if (!audio.ensureAudio()) return;
+    audio.hush(); silence(); // «Послушать» may still be sounding
     const beat = 60 / Math.max(40, Math.round(st.bpm * 0.65)), off = st.swing ? beat * 2 / 3 : beat / 2, t0 = audio.now() + 0.15;
     const times = notes.map((e) => t0 + Math.floor(e.t / 2) * beat + (e.t % 2 ? off : 0));
     notes.forEach((e, i) => play1(e.m, times[i], (beat / 2) * e.d * 0.95, 0.55));
