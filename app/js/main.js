@@ -3,6 +3,7 @@
 //   #/play          free play: the band, riffs, chords, the circle, reference
 //   #/band, #/band/<formId>  the band: «Один» (it loops, you play alone) / «С партнёром» (a partner and you take turns);
 //                   the old #/jam[/<formId>] and #/session[/<formId>] redirect here (to «Один» / «С партнёром»)
+//   #/tracks        backing tracks: YouTube videos from content/backing.json in the official embedded player
 //   #/circle, #/circle/<blues|bossa|std|free>  the circle of fifths with the chords of a tune (content/circle.json)
 //   #/t/<track>/<item>  a track item: drill | pattern (as an exercise) | exercise | form | lick | melody | solo | perform | diag
 //   #/t/<track>/<item>/fingers/<chord>  a lick over one chord as an exercise (RH lick + LH pattern)
@@ -38,6 +39,7 @@ import { renderMelody } from './screens/melody.js';
 import { renderPerform } from './screens/perform.js';
 import { renderSolo } from './screens/solo.js';
 import { renderBand, loadBand, saveBand } from './screens/band.js';
+import { renderTracks } from './screens/tracks.js';
 import { PARTNER_LICKS } from './music/session.js';
 import { renderDiag } from './screens/diag.js';
 import { renderChordsHub, renderDecoder, renderKeys, renderLesson, renderPractice } from './screens/chords.js';
@@ -294,6 +296,11 @@ async function route() {
         }));
         cleanup = renderExercise(root, { ex, rerender });
       } else message(t('notFound'));
+    } else if (hash === '/tracks') {
+      // recorded backing tracks: YouTube videos (content/backing.json); YouTube is contacted only after a tap on a track
+      const cat = await get('backing.json');
+      document.title = `${t('trTitle')} · Jazzlab`;
+      cleanup = renderTracks(root, { cat });
     } else if (/^\/(jam|session)(?:\/[a-z0-9-]+)?$/.test(hash)) {
       // the old accompaniment / jam session routes: the band screen on the matching tab
       const [, old, formId] = hash.split('/');

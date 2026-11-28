@@ -1,5 +1,5 @@
-// «Играть» (#/play): free play, apart from the course. No passing, no order: five large ruled rows, each a link —
-// the band (#/band), riffs (#/riffs), chords (#/chords), the circle of fifths (#/circle), reference (#/wiki). Their
+// «Играть» (#/play): free play, apart from the course. No passing, no order: six large ruled rows, each a link —
+// the band (#/band), backing tracks from YouTube (#/tracks), riffs (#/riffs), chords (#/chords), the circle of fifths (#/circle), reference (#/wiki). Their
 // screens show «Играть» in the nav and their top-level back returns here.
 import { h, ICON, themeButton, langSwitch, midiChip, navTabs } from '../ui.js';
 import { t, plural } from '../i18n.js';
@@ -27,6 +27,7 @@ export function renderPlay(root, { course, jamForm, rerender }) {
       h('p.playlead', null, t('playLead')),
       h('ul.playlist', null,
         row(jamForm ? `#/band/${jamForm}` : '#/band', t('playBand'), t('playBandLine')),
+        row('#/tracks', t('playTracks'), t('playTracksLine')),
         row('#/riffs', t('riffs'), fill(t('playRiffsLine'), { n: nRiffs, w: plural(nRiffs, 'playRhythmW') })),
         row('#/chords', t('navChords'), t('playChordsLine')),
         row('#/circle', t('playCircle'), t('playCircleLine')),
