@@ -12,10 +12,10 @@ import { store, markActive, idle } from '../store.js';
 import { nameMode } from '../music/names.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { paletteAt } from '../music/solo.js';
-import { makeChorus, endKeys, bandEvents, voiceFor, slotTick, TICKS } from '../music/jam.js';
+import { makeChorus, endKeys, bandEvents, slotTick, TICKS } from '../music/jam.js';
 import { turnAt, partnerTurn, drumTurn, endingOf, sessionBars, sessionMinutes, PARTNERS, FORMATS } from '../music/session.js';
 import * as audio from '../music/audio.js';
-import { onNote, midiState, sendNote, silence } from '../music/midi.js';
+import { onNote } from '../music/midi.js';
 import { paletteMarks, VOL, KB_LO, KB_HI } from './jam.js';
 
 const fill = (s, v) => Object.entries(v).reduce((a, [k, x]) => a.split(`{${k}}`).join(String(x)), s);
@@ -124,26 +124,16 @@ export function mountPartner(ctx) {
         : t('sessHint'));
   }
 
-  function play1(m, time, dur, v) { // the band and the second pianist: the piano (or the MIDI piano, as jam.js)
-    if (settings.pianoSnd && midiState().canPlay) { const onMs = performance.now() + (time - audio.now()) * 1000; if (sendNote(m, 25 + 130 * v, onMs, onMs + dur * 1000)) { sentMidi = true; return; } }
-    audio.pianoNote(m, time, dur, v);
-  }
-  // the bass line is always the double bass, from the speakers like the drums, also when the chords go to a connected MIDI piano
-  function bass1(m, time, dur, v) { audio.bassNote(m, time, dur, v); }
-  // the comp and the pad: the style's voice (organ, guitar, vibes from C3 on), the piano until it has loaded
-  function chord1(part, m, time, dur, v) {
-    const voice = voiceFor(part === 'pad' ? run.style.padVoice || run.style.compVoice : run.style.compVoice, audio.voiceReady);
-    if (voice === 'piano') play1(m, time, dur, v); else audio.voiceNote(voice, m, time, dur, v);
-  }
+  // every band and partner note goes through ctx.bandOut (music/bandout.js): the speakers (the sax, the clarinet, the
+  // double bass, the style's comp voice, the piano or the MIDI piano on channel 1, as before) or the MIDI piano's channels
   function partnerNote(m, time, dur, v) {
     if (run.partner === 'drums') return; // the drummer has no notes: his turns are drum fills
-    if (run.partner === 'sax') audio.saxNote(m, time, dur, v); else if (run.partner === 'clarinet') audio.clarinetNote(m, time, dur, v);
-    else if (run.partner === 'bass') audio.bassNote(m, time, dur, v); else play1(m, time, dur, v);
+    sink.note('partner', m, time, dur, v);
     queue.push({ t: time, kon: m }, { t: time + dur, koff: m });
   }
 
   // ---------- transport ----------
-  let timer = 0, raf = 0, g = 0, queue = [], run = null, sentMidi = false;
+  let timer = 0, raf = 0, g = 0, queue = [], run = null, sink = null;
   function start() {
     if (run || !audio.ensureAudio()) return;
     const bpm = bpmOf(), beat = 60 / bpm;
@@ -157,7 +147,9 @@ export function mountPartner(ctx) {
       end: st.format === 'session' ? { at: sessionBars(NB), ...endingOf(bars, ending, inst) } : null
     };
     [st.style.compVoice, st.style.padVoice].forEach((v) => { if (v && v !== 'piano') audio.preloadVoice(v); }); // C3: the sample sets
-    g = 0; sentMidi = false;
+    // the programs go out now; the count-in gives them time to land before the first band note
+    sink = ctx.bandOut({ style: st.style, partner: st.partner, pianoSnd: settings.pianoSnd }); sink.start();
+    g = 0;
     ctx.onRun(true);
     timer = setInterval(schedule, 25); schedule(); raf = requestAnimationFrame(tick);
   }
@@ -180,14 +172,13 @@ export function mountPartner(ctx) {
     const dur = (e) => (e.stac ? Math.min(r.beat * 0.5, 0.25) : e.len * r.barLen * 0.92);
     const out = [];
     const band = (e) => {
-      if (e.part === 'drums') return (time) => audio.drum(e.kind, time, e.v * dg());
-      if (e.part === 'bass') return (time) => bass1(e.m, time, dur(e), e.v * vg());
-      return (time) => chord1(e.part, e.m, time, dur(e), e.v * vg());
+      if (e.part === 'drums') return (time) => sink.drum(e.kind, time, e.v * dg());
+      return (time) => sink.note(e.part, e.m, time, dur(e), e.v * vg());
     };
     if (r.end && absBar >= r.end.at) { // the ending of a session: groove through its bars, beat 1 only on the last
       const e = absBar - r.end.at, last = e === r.end.bars - 1;
       bandEvents(r.style, null, absBar).forEach((x) => { if (!last || x.at === 0) out.push({ at: x.at, play: band(x) }); });
-      r.end.band[e].forEach((n) => out.push({ at: at8(n.t), play: (time) => play1(n.m, time, noteDur(n.d), n.v * vg()) }));
+      r.end.band[e].forEach((n) => out.push({ at: at8(n.t), play: (time) => sink.note('comp', n.m, time, noteDur(n.d), n.v * vg(), { voice: 'piano' }) }));
       r.end.partner[e].forEach((n) => out.push({ at: at8(n.t), play: (time) => partnerNote(n.m, time, noteDur(n.d), n.v) }));
       return out.sort((a, b) => a.at - b.at);
     }
@@ -196,7 +187,7 @@ export function mountPartner(ctx) {
     if (tn.who === 'drums' || (tn.who === 'partner' && r.partner === 'drums')) { // the drummer: the chords rest
       bandEvents(r.style, null, absBar).forEach((x) => out.push({ at: x.at, play: band(x) }));
       const dt = r.dt[tn.turnStart];
-      if (dt && dt[absBar - tn.turnStart]) dt[absBar - tn.turnStart].hits.forEach((x) => out.push({ at: at8(x.t), play: (time) => audio.drum(x.kind, time, x.v * dg()) }));
+      if (dt && dt[absBar - tn.turnStart]) dt[absBar - tn.turnStart].hits.forEach((x) => out.push({ at: at8(x.t), play: (time) => sink.drum(x.kind, time, x.v * dg()) }));
       // a short turn is the drummer alone; over a whole chorus the bass keeps walking, so the form stays audible
       if (tn.turnLen > 4) bandEvents(r.style, cb, absBar, { groove: false, fill: false }).forEach((x) => { if (x.part === 'bass') out.push({ at: x.at, play: band(x) }); });
     } else {
@@ -260,7 +251,8 @@ export function mountPartner(ctx) {
   function halt(done = false) {
     clearInterval(timer); cancelAnimationFrame(raf); queue = [];
     const was = run; run = null;
-    if (was) { audio.hush(); if (sentMidi) silence(); }
+    if (was) audio.hush();
+    if (sink) { sink.stop(); sink = null; }
     sounding.clear(); palKey = '';
     idle(); ctx.onRun(false); paintIdle(done);
   }

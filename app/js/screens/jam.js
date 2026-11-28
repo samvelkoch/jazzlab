@@ -6,6 +6,7 @@
 // each bar in 48 ticks (music/jam.js TICKS): every layer sits on its own grid (eighths, triplets, sixteenths), bandEvents
 // gives the bar's drums and notes with their tick.
 // Form, style, tempo and volume belong to the band screen (ctx.st); this mode owns «Разнообразие» and «Подсветка».
+// Every band event goes through ctx.bandOut (music/bandout.js): the speakers or the MIDI piano.
 import { h } from '../ui.js';
 import { t, plural } from '../i18n.js';
 import { store, markActive, idle } from '../store.js';
@@ -14,9 +15,9 @@ import { nameMode } from '../music/names.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { parseChord, patSpell } from '../music/forms.js';
 import { paletteAt } from '../music/solo.js';
-import { makeChorus, endKeys, nextChange, bandEvents, voiceFor, TICKS } from '../music/jam.js';
+import { makeChorus, endKeys, nextChange, bandEvents, TICKS } from '../music/jam.js';
 import * as audio from '../music/audio.js';
-import { onNote, midiState, sendNote, silence } from '../music/midi.js';
+import { onNote } from '../music/midi.js';
 
 export const VOL = [0.25, 0.45, 0.65, 0.85, 1]; // background volume, 5 steps
 export const KB_LO = 60, KB_HI = 84; // C4..C6
@@ -157,19 +158,13 @@ export function mountSolo(ctx) {
     nextHome.textContent = `${t('qaHomeKey')}: ${names(nek.home, np.chord, own.mode === 'simple' ? np.root : parseChord(np.chord).pc)}`;
   }
 
-  function play1(m, time, dur, v) {
-    if (settings.pianoSnd && midiState().canPlay) { const onMs = performance.now() + (time - audio.now()) * 1000; if (sendNote(m, 25 + 130 * v, onMs, onMs + dur * 1000)) { sentMidi = true; return; } }
-    audio.pianoNote(m, time, dur, v);
-  }
-  // the bass line is always the double bass, from the speakers like the drums, also when the chords go to a connected MIDI piano
-  function bass1(m, time, dur, v) { audio.bassNote(m, time, dur, v); }
   const fb = (html) => { fbEl.innerHTML = html; };
   function paintHint() { ctx.setHint(run ? t('jamHintPlay') : t('jamHint')); }
   function paintChorus(k) { chorusEl.textContent = `${t('chorusW')} ${k + 1}`; }
   function paintLocks() { locked.forEach((el) => { el.disabled = !!run; }); }
 
   // ---------- transport ----------
-  let timer = 0, raf = 0, g = 0, queue = [], run = null, sentMidi = false;
+  let timer = 0, raf = 0, g = 0, queue = [], run = null, sink = null;
   function gen(c, prev) { return makeChorus(run.style, bars, { chorus: c, variety: run.variety, rng: Math.random, prev }); }
   function start() {
     if (run || !audio.ensureAudio()) return;
@@ -179,20 +174,21 @@ export function mountSolo(ctx) {
     t0 += 4 * beat;
     run = { t0, beat, barLen: 4 * beat, style: st.style, variety: own.variety, ch: {}, ev: [], ei: 0 };
     [st.style.compVoice, st.style.padVoice].forEach((v) => { if (v && v !== 'piano') audio.preloadVoice(v); }); // C3: the sample sets
+    // where the band sounds (music/bandout.js): the speakers, or the MIDI piano on its own channels; the programs go out
+    // now, the count-in gives them time to land before the first band note
+    sink = ctx.bandOut({ style: st.style, partner: null, pianoSnd: settings.pianoSnd }); sink.start();
     const c0 = gen(0, null);
     run.ch[0] = c0;
-    g = 0; sentMidi = false;
+    g = 0;
     ctx.onRun(true); paintHint(); paintLocks(); paintChorus(0);
     timer = setInterval(schedule, 25); schedule(); raf = requestAnimationFrame(tick);
   }
-  /** One event of bandEvents at its time: drums, the bass, or the comp / pad on the style's voice (the piano until loaded). */
+  /** One event of bandEvents at its time: drums, the bass, or the comp / pad on the style's voice (bandout decides where). */
   function playEv(e, time, r) {
     const vg = VOL[st.vol - 1];
-    if (e.part === 'drums') { audio.drum(e.kind, time, e.v * vg * (r.style.drumGain == null ? 1 : r.style.drumGain)); return; }
+    if (e.part === 'drums') { sink.drum(e.kind, time, e.v * vg * (r.style.drumGain == null ? 1 : r.style.drumGain)); return; }
     const dur = e.stac ? Math.min(r.beat * 0.5, 0.25) : e.len * r.barLen * 0.92;
-    if (e.part === 'bass') { bass1(e.m, time, dur, e.v * vg); return; }
-    const voice = voiceFor(e.part === 'pad' ? r.style.padVoice || r.style.compVoice : r.style.compVoice, audio.voiceReady);
-    if (voice === 'piano') play1(e.m, time, dur, e.v * vg); else audio.voiceNote(voice, e.m, time, dur, e.v * vg);
+    sink.note(e.part, e.m, time, dur, e.v * vg);
   }
   function schedule() {
     if (!run) return;
@@ -239,7 +235,8 @@ export function mountSolo(ctx) {
   function halt() {
     clearInterval(timer); cancelAnimationFrame(raf); queue = [];
     const was = run; run = null;
-    if (was) { audio.hush(); if (sentMidi) silence(); }
+    if (was) audio.hush();
+    if (sink) { sink.stop(); sink = null; }
     barEls.forEach((c) => { c.classList.remove('cur'); c.querySelectorAll('.fbeats i').forEach((i) => i.classList.remove('on')); });
     idle(); fb(''); ctx.onRun(false); paintHint(); paintLocks(); paintChorus(0); paintAt(0, 0);
   }
