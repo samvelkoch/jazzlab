@@ -19,6 +19,7 @@ import { noteName } from '../music/notes.js';
 import { lickNotes, lickSpell, patternBar } from '../music/forms.js';
 import { scoreRepeat, keyHint, beatKey, homeCheck, varyCheck, phraseSteps } from '../music/lickfb.js';
 import { createStepRibbon, runSteps } from '../music/stepribbon.js';
+import { createPhraseStaff } from '../music/phrasestaff.js';
 import * as audio from '../music/audio.js';
 import { groove } from '../music/drums.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
@@ -100,7 +101,9 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   // your phrase as a step ribbon under the keys (answer, vary) and «Показать»: it once, slowly, now moving along it
   const ribEl = h('div');
   const showBtn = h('button.showbtn', { type: 'button', title: t('showPhraseTitle'), 'aria-pressed': 'false', onclick: () => (showRun ? stopShow(true) : startShow()) }, t('showPhrase'));
-  const ribbonBar = h('div.ribbonbar', null, ribEl, showBtn);
+  // «Ноты»: your phrase on a staff between the text and the keys (answer, vary; never in a stage that trains the ear)
+  const pstaff = createPhraseStaff({ names: nameMode(settings, 'key'), onPick: (i) => pickStep(i) });
+  const ribbonBar = h('div.ribbonbar', null, ribEl, showBtn, pstaff.btn);
   const kbPanel = h('section.panel.kbpanel', null, kbEl, ribbonBar);
   const bpmOut = h('output.bpm');
   const tempoBox = h('div.stepper', null,
@@ -110,7 +113,7 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   const footHint = h('span.foothint');
   const primary = h('button.btn.accent.xl', { type: 'button', onclick: onPrimary });
   const footer = h('footer.actions', null, h('div.footsegs', null, beatSeg), tempoBox, footHint, h('div.grow'), primary);
-  const screen = h('div.exscreen.impscreen.lickscreen.qascreen', null, header, h('main.ex.imp', null, panel, kbPanel), footer);
+  const screen = h('div.exscreen.impscreen.lickscreen.qascreen', null, header, h('main.ex.imp', null, panel, pstaff.panel, kbPanel), footer);
   root.replaceChildren(screen);
   const footRO = trackFootH(screen, footer);
 
@@ -129,21 +132,25 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   audio.preloadPiano(36, hi + 4);
   const kb = createKeyboard(kbEl, [lo - 1, hi + 1], { names: nameMode(settings, 'key'), exact: true, onPress: (m) => { audio.ensureAudio(); play1(m, audio.now() + 0.01, 0.5, 0.55); if (!midiOn()) input(m, performance.now()); } });
   const homeKeys = () => { const out = []; for (let m = lo - 1; m <= hi + 1; m++) if (m % 12 === 0) out.push(m); return out; };
-  const ribbon = createStepRibbon(ribEl, { onPick: (i) => { stopShow(true); st.vi = i; paintKeys(); } });
-  const nm = (e) => (names ? noteName(e.name || lickSpell(e.m, e.deg), names) : '');
+  function pickStep(i) { stopShow(true); st.vi = i; paintKeys(); }
+  const ribbon = createStepRibbon(ribEl, { onPick: pickStep });
+  const spelled = (e) => e.name || lickSpell(e.m, e.deg);
+  const nm = (e) => (names ? noteName(spelled(e), names) : '');
   ribbon.set(phraseSteps(aNotes, nm));
+  pstaff.set(aNotes, spelled);
   let showRun = null; // «Показать» running: { stop, k }
   const phraseStage = () => st.stage === 'answer' || st.stage === 'vary';
   /** answer / vary: the keys show only now (solid + finger) and next (tint) of your phrase, the ribbon its order */
   function paintKeys(extra) {
     kb.hint({});
     ribbonBar.hidden = !phraseStage();
+    pstaff.setAllowed(phraseStage());
     if (phraseStage()) {
       kb.mark({});
       const i = Math.min(showRun ? Math.max(0, showRun.k) : st.vi, aNotes.length - 1), cur = aNotes[i], nx = aNotes[i + 1];
       const sp = (e) => lickSpell(e.m, e.deg);
       kb.show({ rh: { notes: [sp(cur)], f: [cur.f] }, lh: null }, { rh: nx && nx.m !== cur.m ? { notes: [sp(nx)], f: [nx.f] } : null, lh: null }, 'rh');
-      ribbon.setCurrent(i);
+      ribbon.setCurrent(i); pstaff.setStep(i);
       return;
     }
     kb.show({ rh: null, lh: null }, { rh: null, lh: null }, 'both');
