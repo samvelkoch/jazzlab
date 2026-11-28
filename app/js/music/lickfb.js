@@ -83,3 +83,13 @@ export function varyCheck(phraseM, taps, { role = 'answer', same = false, head =
   const changed = !same && seq.length > 0;
   return { ok: start && changed && endOk, start, changed, endOk, end };
 }
+
+/**
+ * The steps of a phrase in playing order, for the step ribbon: notes = lick notes ([{ t, m, f }], as lickNotes),
+ * nameFn(note) = its name in the user's naming mode ('' = no names). A key played twice is two steps; notes on the same
+ * slot keep their order. → [{ name, f (finger or null), m }]
+ */
+export function phraseSteps(notes, nameFn = () => '') {
+  return notes.map((e, i) => ({ e, i })).sort((a, b) => a.e.t - b.e.t || a.i - b.i)
+    .map(({ e }) => ({ name: nameFn(e) || '', f: e.f || null, m: e.m }));
+}

@@ -18,7 +18,8 @@ import { store, updateEx, exProgress, markActive, idle, reviews, scheduleReview 
 import { createKeyboard } from '../music/keyboard.js';
 import { noteName } from '../music/notes.js';
 import { lickNotes, lickSpell, patternBar, barChords, lickKeyNotes, lickOverKey } from '../music/forms.js';
-import { scoreRepeat, keyHint, beatKey, isBlack } from '../music/lickfb.js';
+import { scoreRepeat, keyHint, beatKey, isBlack, phraseSteps } from '../music/lickfb.js';
+import { createStepRibbon, runSteps } from '../music/stepribbon.js';
 import * as audio from '../music/audio.js';
 import { groove } from '../music/drums.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
@@ -64,7 +65,8 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     streak: 0, // clean in a row in this visit (rhythm, notes)
     sessClean: 0, // clean echoes in this visit (a due review)
     clean: Object.fromEntries(chords.map((c) => [c, savedEcho[c] || 0])),
-    ni: 0, slip: false, // notes stage: the note to press, a wrong key in this run
+    ni: 0, slip: false, part: false, // notes stage: the note to press, a wrong key in this run, a run not from the first note
+    vi: 0, // echo stage: the step shown on the keys and the ribbon (step 1 at rest, then the learner's matched notes)
     result: null // the last repeat's result (rhythm, echo)
   };
   const midiOn = () => midiState().connected;
@@ -113,11 +115,10 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   const resBox = h('div.lqres', { 'aria-live': 'polite' });
   const playBox = h('div.lqplay', null, phase, roll, resBox);
 
-  // notes stage: the 8 notes as finger chips, the current one big
-  const seqRow = h('div.lqseq');
-  const listenBtn = h('button.btn.ghost', { type: 'button', onclick: () => playOnce() }, h('span', { html: ICON.speaker }), t('lqListen'));
+  // notes stage: the order of the notes is the step ribbon under the keys; here the phrase at tempo and the feedback
+  const listenBtn = h('button.btn.ghost', { type: 'button', onclick: () => { stopShow(true); playOnce(); } }, h('span', { html: ICON.speaker }), t('lqListen'));
   const noteMsg = h('div.lqmsg', { 'aria-live': 'polite' });
-  const notesBox = h('div.lqnotes', null, h('div.lqseqrow', null, seqRow, h('div.grow'), listenBtn), noteMsg);
+  const notesBox = h('div.lqnotes', null, h('div.lqseqrow', null, h('div.grow'), listenBtn), noteMsg);
 
   // bonus after the echo: the other chords / keys, and the full exercise with notation
   const chordSeg = h('div.seg.lickchords', { role: 'group', 'aria-label': t(keyed ? 'lkKey' : 'lkChord') });
@@ -129,7 +130,11 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     h('div.rhead', null, h('div.lqtitles', null, title, sub), h('div.grow'), dots),
     intro, playBox, notesBox, bonus);
   const kbEl = h('div');
-  const kbPanel = h('section.panel.kbpanel', null, kbEl);
+  // the step ribbon under the keys (notes and echo stages) and «Показать»: the phrase once, slowly, now moving along it
+  const ribEl = h('div');
+  const showBtn = h('button.showbtn', { type: 'button', title: t('showPhraseTitle'), 'aria-pressed': 'false', onclick: () => (showRun ? stopShow(true) : startShow()) }, t('showPhrase'));
+  const ribbonBar = h('div.ribbonbar', null, ribEl, showBtn);
+  const kbPanel = h('section.panel.kbpanel', null, kbEl, ribbonBar);
 
   const bpmOut = h('output.bpm');
   const tempoBox = h('div.stepper', null,
@@ -161,14 +166,50 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   const lhM = chords.flatMap((c) => lhOf(c).flat().map((e) => e.m));
   audio.preloadPiano(Math.min(lo, ...lhM) - 2, hi + 4);
   const kb = createKeyboard(kbEl, [lo - 2, hi + 2], { names: nameMode(settings, 'key'), exact: true, onPress: (m) => { audio.ensureAudio(); play1(m, audio.now() + 0.01, 0.5, 0.55); if (!midiOn()) input(m, performance.now()); } });
+  const ribbon = createStepRibbon(ribEl, { onPick: pickStep });
+  let showRun = null, badAt = -1, okAt = -1, okT = 0; // «Показать» running: { stop, k }; the ribbon step marked wrong
+  /** the step on the keys and the ribbon: «Показать» > the notes stage's next note > the echo stage's step */
+  const viewAt = () => (showRun ? Math.max(0, showRun.k) : st.stage === 'notes' ? st.ni : st.vi);
+  function clearWrong() { kb.hint({}); if (badAt >= 0) ribbon.mark(badAt, null); badAt = -1; }
+  /** keys: only now (solid + finger) and next (tint); the rhythm stage: no colour at all (pitch does not matter there) */
   function paintKeys() {
-    kb.hint({});
+    clearWrong();
+    ribbonBar.hidden = st.stage === 'rhythm';
+    if (st.stage === 'rhythm') { kb.show({ rh: null, lh: null }, { rh: null, lh: null }, 'both'); return; }
+    const i = Math.min(viewAt(), notes.length - 1), cur = notes[i], nx = notes[i + 1];
+    kb.show({ rh: { notes: [spelled(cur)], f: [cur.f] }, lh: null }, { rh: nx && nx.m !== cur.m ? { notes: [spelled(nx)], f: [nx.f] } : null, lh: null }, 'rh');
+    ribbon.setCurrent(i);
+  }
+  const paintRibbon = () => ribbon.set(phraseSteps(notes, nm));
+  /** a click on a ribbon step: now / next move there (the notes stage: the run goes on from there, and does not count) */
+  function pickStep(i) {
+    stopShow(true);
     if (st.stage === 'notes') {
-      const cur = notes[st.ni], nx = notes[st.ni + 1];
-      kb.show({ rh: { notes: [spelled(cur)], f: [cur.f] }, lh: null }, { rh: nx && nx.m !== cur.m ? { notes: [spelled(nx)], f: [nx.f] } : null, lh: null }, 'rh');
-      return;
-    }
-    kb.show({ rh: { notes: rows.map((r) => r.spelled), f: rows.map((r) => r.f) }, lh: null }, { rh: null, lh: null }, 'both');
+      st.ni = i; st.part = i > 0; if (i === 0) st.slip = false;
+      noteMsg.replaceChildren(); noteMsg.className = 'lqmsg';
+    } else st.vi = i;
+    paintKeys();
+  }
+  /** «Показать»: the phrase once in its rhythm at ~65% of the tempo, sound + now + the ribbon together; never judges */
+  function startShow() {
+    if (st.playing) stop();
+    stopShow(true);
+    if (!audio.ensureAudio()) return;
+    const beat = 60 / Math.max(40, Math.round(st.bpm * 0.65)), off = st.swing ? beat * 2 / 3 : beat / 2, t0 = audio.now() + 0.15;
+    const times = notes.map((e) => t0 + Math.floor(e.t / 2) * beat + (e.t % 2 ? off : 0));
+    notes.forEach((e, i) => play1(e.m, times[i], (beat / 2) * e.d * 0.95, 0.55));
+    const last = notes.length - 1, end = times[last] + (beat / 2) * notes[last].d + 0.3;
+    showRun = { k: -1, stop: null };
+    showBtn.setAttribute('aria-pressed', 'true'); showBtn.textContent = t('stop');
+    showRun.stop = runSteps(times, end, audio.now, (k) => { if (!showRun) return; showRun.k = k; paintKeys(); markActive(); }, () => stopShow(false));
+  }
+  function stopShow(hush) {
+    if (!showRun) return;
+    const r = showRun; showRun = null;
+    if (r.stop) r.stop();
+    if (hush) { audio.hush(); silence(); }
+    showBtn.setAttribute('aria-pressed', 'false'); showBtn.textContent = t('showPhrase');
+    paintKeys(); idle();
   }
 
   // ---------- roll: 2 bars; one row per distinct key (labelled by finger), or one row in the rhythm stage ----------
@@ -259,19 +300,21 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   }
   function setStage(sid, keep) {
     if (st.playing) stop();
+    stopShow(true);
     st.stage = sid; if (!keep) store.set('lickStage:' + itemId, sid);
-    st.streak = 0; st.result = null; st.ni = 0; st.slip = false;
+    st.streak = 0; st.result = null; st.ni = 0; st.slip = false; st.part = false; st.vi = 0;
     if (sid !== 'echo' && st.chord !== home) { st.chord = home; computeNotes(); }
     title.textContent = t('lqT_' + sid); sub.textContent = t('lqS_' + sid) + (due && sid === 'echo' ? ' ' + t('lqDueHint').replace('{n}', REVIEW_NEED) : '');
     footHint.textContent = t('lqF_' + sid);
     resBox.replaceChildren(); noteMsg.replaceChildren(); noteMsg.className = 'lqmsg';
-    buildRoll(); paintKeys(); paintSeq();
+    buildRoll(); paintRibbon(); paintKeys();
     paintStages(); paintDots(); paintPrimary(); paintPhase(-1, -1); paintView();
   }
   function setChord(c) {
     if (st.playing) stop();
-    st.chord = c; st.result = null;
-    computeNotes(); buildRoll(); paintKeys(); paintDots(); paintView();
+    stopShow(true);
+    st.chord = c; st.result = null; st.vi = 0;
+    computeNotes(); buildRoll(); paintRibbon(); paintKeys(); paintDots(); paintView();
   }
   /** cell = bar of the 4-bar cycle (0, 1 piano; 2, 3 you), beat 0..3; cell -1 = count-in (beat = its click) */
   function paintPhase(cell, beat, countIn) {
@@ -291,7 +334,8 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     primary.innerHTML = st.playing ? ICON.stop + `<span>${t('stop')}</span>` : ICON.play + `<span>${t('play')}</span>`;
   }
   function onPrimary() {
-    if (st.stage === 'notes') { st.ni = 0; st.slip = false; noteMsg.replaceChildren(); noteMsg.className = 'lqmsg'; paintSeq(); paintKeys(); return; }
+    stopShow(true);
+    if (st.stage === 'notes') { st.ni = 0; st.slip = false; st.part = false; noteMsg.replaceChildren(); noteMsg.className = 'lqmsg'; paintKeys(); return; }
     if (st.playing) stop(); else play();
   }
   function setBpm(v) {
@@ -329,6 +373,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   }
   function play() {
     if (!audio.ensureAudio() || st.playing) return;
+    stopShow(true);
     st.playing = true; screen.classList.add('playing'); paintPrimary(); paintView(); bringRollUp();
     lhBars = lhOf(st.chord);
     const beat = 60 / st.bpm; let t0 = audio.now() + 0.12;
@@ -365,7 +410,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     while (queue.length && queue[0].t <= now) {
       const q = queue.shift();
       if (q.ci !== undefined) { paintPhase(-1, q.ci, true); continue; }
-      if (q.youStart !== undefined) { rep = { taps: [] }; clearMine(); }
+      if (q.youStart !== undefined) { rep = { taps: [] }; clearMine(); if (st.stage === 'echo') { st.vi = 0; paintKeys(); } }
       if (q.youEnd !== undefined) finishRepeat();
     }
     const p = posAt(now);
@@ -384,6 +429,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     screen.classList.remove('playing');
     if (was) { audio.hush(); silence(); }
     if (head) head.style.left = '0%'; rollNotes.forEach((n) => n.classList.remove('now'));
+    if (st.vi) { st.vi = 0; paintKeys(); }
     idle(); paintPrimary(); paintView();
   }
 
@@ -391,6 +437,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   const tols = () => { const e8 = 60 / st.bpm / 2; return { win: Math.min(Math.max(e8 * 0.45, 0.09), 0.25), tight: Math.min(Math.max(e8 * 0.2, 0.04), 0.08), near: e8 * 1.1 }; };
   function input(m, ts) {
     markActive();
+    if (showRun) { stopShow(true); return; } // a key during «Показать» only stops it: it is never judged
     if (st.stage === 'notes') { notesInput(m); return; }
     if (!st.playing || !rep) return;
     const T = audio.toAudioTime(ts), { win, tight } = tols();
@@ -410,6 +457,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     if (st.stage === 'echo' && best.m !== m) el.classList.add('other');
     drawContour();
     const n = rollNotes.find((x) => +x.dataset.slot === best.slot); if (n) n.classList.add(st.stage === 'echo' && best.m !== m ? 'bad' : cls);
+    if (st.stage === 'echo') { const vi = Math.min(exp.indexOf(best) + 1, notes.length - 1); if (vi !== st.vi) { st.vi = vi; paintKeys(); } } // the keys and the ribbon follow
   }
 
   const beatWord = (slot) => (slot >= PER ? t('lqBar2') + ' · ' : '') + t(beatKey(slot));
@@ -476,11 +524,6 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   };
 
   // ---------- notes stage: key after key, no tempo ----------
-  function paintSeq() {
-    seqRow.replaceChildren(...notes.map((e, i) => h('div.lqnote' + (i < st.ni ? '.done' : i === st.ni ? '.cur' : '') + (isBlack(e.m) ? '.blk' : '') + (names ? '.named' : ''), null,
-      names ? h('b', null, nm(e), e.f ? h('sup', null, String(e.f)) : null) : h('b', null, String(e.f || '·')),
-      h('small', null, i < st.ni ? '✓' : i === st.ni ? t('lqNow') : t(isBlack(e.m) ? 'lqBlackW' : 'lqWhiteW')))));
-  }
   function noteFb(cls, html, sym) {
     noteMsg.className = 'lqmsg ' + cls;
     noteMsg.replaceChildren(...[sym ? h('span.sym', null, sym) : null, h('div', { html })].filter(Boolean));
@@ -490,22 +533,28 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     if (!cur) return;
     if (m !== cur.m) {
       st.slip = true; st.streak = 0;
-      kb.hint({ [m]: 'bad' });
+      // the wrong key stays red, and so does the ribbon's step, until the right key (paintKeys clears both)
+      kb.hint({ [m]: 'bad' }); if (badAt >= 0 && badAt !== st.ni) ribbon.mark(badAt, null); badAt = st.ni; ribbon.mark(st.ni, 'bad');
       const k = keyHint(cur.m, m);
       noteFb('bad', `<b>${names ? `${t('lqWrongKey')}. ${cap(whereWord(cur.m, m, spelled(cur)))}` : `${t('lqWrongKey')}: ${whereWord(cur.m, m)}`}</b><br>${t('lqWrongSub')}`, k.dir === 'left' ? '←' : '→');
       paintDots();
       return;
     }
+    const doneAt = st.ni;
     st.ni++;
     if (st.ni >= notes.length) {
-      if (!st.slip) {
+      if (st.part) noteFb('meh', `<b>${t('lqRunPart')}</b> ${t('lqRunPartSub')}`);
+      else if (!st.slip) {
         st.streak++;
         if (st.streak >= NEED && !prog().notes) { passStage('notes'); paintStages(); noteFb('ok', `<b>${t('lqPassed_notes')}</b>`); }
         else noteFb('ok', `<b>${t('lqRunClean')}</b> ${st.streak >= NEED ? t('lqKeepGoing') : t('lqMoreInRow').replace('{n}', NEED - st.streak)}`);
       } else noteFb('meh', `<b>${t('lqRunSlip')}</b> ${t('lqRunSlipSub')}`);
-      st.ni = 0; st.slip = false;
+      st.ni = 0; st.slip = false; st.part = false;
     } else if (noteMsg.classList.contains('bad')) { noteMsg.className = 'lqmsg'; noteMsg.replaceChildren(); }
-    paintSeq(); paintKeys(); paintDots();
+    paintKeys(); paintDots();
+    // the step just played flashes green, then the ribbon has moved on
+    clearTimeout(okT); if (okAt >= 0) ribbon.mark(okAt, null);
+    okAt = doneAt; ribbon.mark(doneAt, 'ok'); okT = setTimeout(() => { ribbon.mark(okAt, null); okAt = -1; }, 450);
   }
 
   // ---------- wiring ----------
@@ -523,6 +572,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   return () => {
     if (footRO) footRO.disconnect();
     if (st.playing) stop();
+    stopShow(true); clearTimeout(okT);
     offNote(); document.removeEventListener('keydown', onKey);
     header.querySelectorAll('.chip').forEach((c) => c._cleanup && c._cleanup());
   };
