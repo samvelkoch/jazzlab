@@ -74,6 +74,7 @@ export function renderBand(root, { jam, forms, patterns, fid, melody, ending, li
         h('b.bsname', null, L(s.title)), s.does ? h('span.bsdoes', null, L(s.does)) : null);
       return h('li', null, b);
     }));
+    styleNote.textContent = st.style.does ? L(st.style.does) : '';
     paintLocks();
   }
   function pickPack(p) {
@@ -90,7 +91,9 @@ export function renderBand(root, { jam, forms, patterns, fid, melody, ending, li
     st.style = styles.find((s) => s.id === id) || st.style; viewPack = packOf(packs, st.style.id);
     save(); paintPacks(); paintBpm(); if (mode) mode.changed();
   }
-  const styleBox = h('div.bstylebox', null, packBar, styleList);
+  // a short window (app.css): the styles stand in one row after the packs, the chosen style's line under them
+  const styleNote = h('p.bsnote');
+  const styleBox = h('div.bstylebox', null, packBar, styleList, styleNote);
 
   // «Настройки»: form, tempo, volume, then the mode's own controls
   const formSel = h('select.jamform', { 'aria-label': t('jamForm'), onchange: () => {
