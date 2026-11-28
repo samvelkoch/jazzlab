@@ -342,6 +342,19 @@ const DICT = {
     playRiffsLine: '{n} {w}: простучи и сыграй.', playRhythmW: 'короткий ритм|коротких ритма|коротких ритмов',
     playChordsLine: 'Что значит C7 или Dm7b5 и как взять его рукой.', playWikiLine: 'Короткие заметки о блюзе, боссе и пьесах.',
     playCircle: 'Круг', playCircleLine: 'Аккорды наших пьес на одной картинке. Нажми и послушай.',
+    playTracks: 'Минусовки', playTracksLine: 'Готовые записи с YouTube: блюз, свинг, босса. Играй поверх.',
+    // «Минусовки» (tracks.js): YouTube backing tracks
+    trTitle: 'Минусовки', trKicker: 'СВОБОДНАЯ ИГРА', trPacks: 'Подборки', trKeys: 'Тональность', trAll: 'Все',
+    trPack_blues: 'Блюз', trPack_swing: 'Свинг', trPack_bossa: 'Босса', trPack_fav: '★ Любимые',
+    trFeel_slow: 'медленный', trFeel_shuffle: 'шаффл', trFeel_boogie: 'буги', trFeel_funk: 'фанк', trFeel_gospel: 'госпел',
+    trFeel_neworleans: 'новый орлеан', trFeel_swing: 'свинг', trFeel_ballad: 'баллада', trFeel_bossa: 'босса', trFeel_samba: 'самба',
+    trNoKey: 'тональность не указана', trPick: 'Выбери минусовку в списке', trPickHint: 'Ролик загрузится с YouTube после нажатия.',
+    trLoadLast: 'Загрузить ролик', trSpeed: 'Скорость', trFav: '★ В любимые', trFavOn: '★ В любимых', trOpen: 'Открыть на YouTube',
+    trDead: 'Ролик недоступен', trDeadRow: 'недоступен', trNoNet: 'Нет связи с YouTube. Проверь интернет и нажми ещё раз.',
+    trEmptyFav: 'Пока пусто. Отметь минусовку «★ В любимые», и она появится здесь.', trEmpty: 'В этой тональности ничего нет.',
+    trPalette: 'Блюзовый лад {k}: жёлтая клавиша — «дом».', trNoPalette: 'Лад показан только для блюза, если в названии ролика есть тональность.',
+    trNote: 'Минусовки — ролики YouTube их авторов. Нужен интернет; YouTube может показывать рекламу.',
+    trCount: '{n} {w}', trTrackW: 'минусовка|минусовки|минусовок',
     // «Круг» (circle.js): the circle of fifths
     circleTitle: 'Круг', circleFree: 'Свободно', circleMajor: 'мажор', circleMinor: 'минор', circleTabsAria: 'Пьесы на круге',
     circleSee: 'Посмотреть на круге'
@@ -679,6 +692,19 @@ const DICT = {
     playRiffsLine: '{n} {w}: tap them, then play.', playRhythmW: 'short rhythm|short rhythms',
     playChordsLine: 'What C7 or Dm7b5 means and how your hand takes it.', playWikiLine: 'Short notes on blues, bossa and tunes.',
     playCircle: 'Circle', playCircleLine: 'The chords of our tunes in one picture. Tap and listen.',
+    playTracks: 'Backing tracks', playTracksLine: 'Ready-made recordings from YouTube: blues, swing, bossa. Play over them.',
+    // «Backing tracks» (tracks.js): YouTube backing tracks
+    trTitle: 'Backing tracks', trKicker: 'FREE PLAY', trPacks: 'Sets', trKeys: 'Key', trAll: 'All',
+    trPack_blues: 'Blues', trPack_swing: 'Swing', trPack_bossa: 'Bossa', trPack_fav: '★ Favourites',
+    trFeel_slow: 'slow', trFeel_shuffle: 'shuffle', trFeel_boogie: 'boogie', trFeel_funk: 'funk', trFeel_gospel: 'gospel',
+    trFeel_neworleans: 'new orleans', trFeel_swing: 'swing', trFeel_ballad: 'ballad', trFeel_bossa: 'bossa', trFeel_samba: 'samba',
+    trNoKey: 'key not stated', trPick: 'Pick a backing track from the list', trPickHint: 'The video loads from YouTube after you tap.',
+    trLoadLast: 'Load the video', trSpeed: 'Speed', trFav: '★ Add to favourites', trFavOn: '★ In favourites', trOpen: 'Open on YouTube',
+    trDead: 'Video unavailable', trDeadRow: 'unavailable', trNoNet: 'Cannot reach YouTube. Check the internet and tap again.',
+    trEmptyFav: 'Empty for now. Mark a track «★ Add to favourites» and it shows up here.', trEmpty: 'Nothing in this key.',
+    trPalette: 'Blues scale of {k}: the yellow key is «home».', trNoPalette: 'The scale is shown only for a blues track whose title states the key.',
+    trNote: 'Backing tracks are YouTube videos by their authors. They need the internet; YouTube may show ads.',
+    trCount: '{n} {w}', trTrackW: 'track|tracks',
     // «Circle» (circle.js): the circle of fifths
     circleTitle: 'Circle', circleFree: 'Free', circleMajor: 'major', circleMinor: 'minor', circleTabsAria: 'Tunes on the circle',
     circleSee: 'See it on the circle'
