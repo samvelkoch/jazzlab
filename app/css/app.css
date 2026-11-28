@@ -1740,6 +1740,24 @@ main.wikimain { flex: 1; display: flex; flex-direction: column; gap: 22px; paddi
 }
 
 .bsnote { display: none; }
+/* «Звук бэнда» (band.js, only while a MIDI output exists): text tabs; on the piano the instrument check under them, a
+   ruled row per part: its name, the test buttons (text; the one sounding now underlined in --hot), «в колонки» (pressed:
+   ink underline) */
+.boutbox { flex: 1 0 100%; }
+.boutbox[hidden], .bchkbox[hidden] { display: none; }
+.bchkbox { display: flex; flex-direction: column; gap: 0; margin-top: 6px; }
+.bchknote { font-size: 13px; line-height: 1.35; padding-bottom: 6px; }
+.bchkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; border-top: 1px solid var(--fg); min-height: 40px; }
+.bchkrow:last-child { border-bottom: 1px solid var(--fg); }
+.bchkpart { flex: 0 0 96px; font: 800 14px/1 var(--display); text-transform: uppercase; }
+.bchkbtns { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 0 14px; min-width: 0; }
+.bchk, .boff { min-height: 36px; padding: 2px 0 0; border: 0; background: transparent; color: var(--fg); cursor: pointer;
+  font: 700 13px/1 var(--body); text-transform: uppercase; letter-spacing: .06em; }
+.bchk:hover { text-decoration: underline 1px; text-underline-offset: 5px; }
+.bchk.now { text-decoration: underline 3px var(--hot); text-underline-offset: 5px; }
+.boff { color: var(--muted); }
+.boff[aria-pressed="true"] { color: var(--fg); text-decoration: underline 3px; text-underline-offset: 5px; }
+@media (max-width: 640px) { .bchkpart { flex-basis: 100%; padding-top: 8px; } .bchk, .boff { font-size: 12px; } }
 /* beside the keys (desktop, tablet): the bars scroll inside their grid, so following the current bar never scrolls the
    mode tabs or the «now» strip out of the panel */
 @media (min-width: 641px) {
