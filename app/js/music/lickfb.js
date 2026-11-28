@@ -1,5 +1,6 @@
 // Lick feedback: score one repeat note by note, and say in plain words what went wrong (no note names).
 // Used by the lick screen: stage «Ритм» (pitch ignored) and «Эхо» (the same key and the same time).
+import { normalize } from './exercise.js';
 
 const BLACK = new Set([1, 3, 6, 8, 10]);
 export const isBlack = (m) => BLACK.has(((m % 12) + 12) % 12);
@@ -92,4 +93,27 @@ export function varyCheck(phraseM, taps, { role = 'answer', same = false, head =
 export function phraseSteps(notes, nameFn = () => '') {
   return notes.map((e, i) => ({ e, i })).sort((a, b) => a.e.t - b.e.t || a.i - b.i)
     .map(({ e }) => ({ name: nameFn(e) || '', f: e.f || null, m: e.m }));
+}
+
+/**
+ * A phrase on the staff (the optional «Ноты» panel of the lick and question-and-answer screens): the phrase as a one-hand
+ * exercise that createStaff draws (staves 't'). notes = lick notes ([{ t, d, m, f, stac }], t in eighths across the
+ * phrase), spell(note) = its spelled pitch, 'Eb4' (the same spelling as the keys and the ribbon), bars = at least this many
+ * bars (a lick: 2), beats per bar (x/4). Notes on one slot are one chord; a note is cut at the barline and at the next
+ * onset. → { ex (normalized, no dynamics), at }, at[k] = the staff index (bar * per + slot) of step k (phraseSteps order).
+ */
+export function phraseToStaff(notes, spell = (e) => e.name, { bars = 2, beats = 4 } = {}) {
+  const per = beats * 2;
+  const order = notes.map((e, i) => ({ e, i })).sort((a, b) => a.e.t - b.e.t || a.i - b.i).map((x) => x.e);
+  const nBars = Math.max(bars, ...order.map((e) => Math.floor(e.t / per) + 1));
+  const raw = Array.from({ length: nBars }, () => ({ rh: [], lh: [] }));
+  order.forEach((e) => {
+    const bar = raw[Math.floor(e.t / per)].rh, slot = e.t % per, last = bar[bar.length - 1];
+    if (last && last.t === slot) { last.n.push(spell(e)); if (e.f) last.f.push(e.f); last.d = Math.max(last.d, Math.min(e.d || 1, per - slot)); return; }
+    bar.push({ t: slot, d: Math.min(e.d || 1, per - slot), n: [spell(e)], f: e.f ? [e.f] : [], stac: !!e.stac });
+  });
+  raw.forEach((b) => b.rh.forEach((x, k) => { const nx = b.rh[k + 1]; if (nx) x.d = Math.min(x.d, nx.t - x.t); }));
+  const ex = normalize({ $format: 'jazzlab-exercise/1', time: [beats, 4], bars: raw });
+  ex.dyn = [];
+  return { ex, at: order.map((e) => e.t) };
 }
