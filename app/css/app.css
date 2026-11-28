@@ -1686,7 +1686,7 @@ main.home { flex: 1; display: grid; grid-template-columns: minmax(340px, 5fr) 7f
 /* where you are on the path: a 3px rule, the step, its goal, one cell per step */
 .pwhere { margin-top: auto; padding-top: 16px; border-top: var(--rule) solid var(--fg); }
 .pposter > .pup + .pwhere, .pposter > .todayothers + .pwhere { margin-top: 28px; }
-.pstitle { font-size: var(--t-d2); margin-top: 8px; overflow-wrap: anywhere; }
+.pstitle { font: 800 var(--t-d2)/.92 var(--display); text-transform: uppercase; letter-spacing: .005em; margin: 8px 0 0; overflow-wrap: anywhere; }
 .pstepno { color: var(--muted); font-variant-numeric: tabular-nums; }
 .pgoalbig { font-size: 15px; line-height: 1.35; max-width: 32em; margin: 8px 0 0; color: var(--muted); }
 /* path progress: one cell per step, a finished one filled, the current one filled in proportion (hard edge) */
