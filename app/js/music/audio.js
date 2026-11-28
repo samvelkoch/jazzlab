@@ -37,6 +37,7 @@ export function ensureAudio() {
     if (wanted) preloadPiano(wanted[0], wanted[1]);
     if (saxWanted) preloadSax(saxWanted[0], saxWanted[1]);
     voiceWanted.forEach((name) => preloadVoice(name));
+    if (kitWanted) preloadKit();
   }
   if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
   return true;
@@ -175,15 +176,23 @@ export function saxNote(m, t, dur, vel) {
   src.start(t); src.stop(end + 0.1);
 }
 
-// ---------- sparse sampled voices: double bass and clarinet ----------
+// ---------- sparse sampled voices: double bass, clarinet; the band's organ, nylon guitar, vibraphone ----------
 // Double bass, pizzicato: Meatbass (Karoryfer Samples), CC0, a sample every minor third. Clarinet: VSCO 2 Community Edition
-// (Versilian Studios), CC0, ten notes. A note takes the nearest sampled key, pitch-shifted; map.json gives each key its
-// tuning (cents) and level (dB). Until the map and the samples have loaded a note falls back to the piano: never a synth.
+// (Versilian Studios), CC0, ten notes. Organ (FreePats Drawbar Organ Emulation), nylon guitar (FreePats Spanish classical
+// guitar), vibraphone (VCSL, soft mallets), all CC0: the comp / pad voices of the band's styles (C3, scripts/band_samples.py).
+// A note takes the nearest sampled key, pitch-shifted; map.json gives each key its tuning (cents) and level (dB). Until
+// the map and the samples have loaded a note falls back to the piano: never a synth. The organ's files hold 6.5 s of the
+// recording's own loop (a held bar down to 40 bpm), so no voice loops at playback.
+// gain: the band's balance against the piano (measured in the browser, K-weighted, 2026-11-28): the organ a background pad
+// about 4 dB under the piano, the guitar about 1 dB under it (above the pads), the vibraphone pad about 5 dB under it.
 const VOICES = {
   bass: { dir: 'bass', attack: 0.004, release: 0.12, gain: 1.5 },
-  clarinet: { dir: 'clarinet', attack: 0.03, release: 0.09, gain: 1 }
+  clarinet: { dir: 'clarinet', attack: 0.03, release: 0.09, gain: 1 },
+  organ: { dir: 'organ', attack: 0.03, release: 0.15, gain: 0.32 },
+  guitar: { dir: 'guitar', attack: 0.003, release: 0.12, gain: 0.64 },
+  vibes: { dir: 'vibes', attack: 0.004, release: 0.35, gain: 0.19 }
 };
-const voiceState = {}; // name -> { map, keys: [midi], bufs: Map, loading: Promise | null }
+const voiceState = {}; // name -> { map, keys: [midi], bufs: Map, loading: Promise | null, failed }
 const voiceWanted = new Set();
 /** Load a voice (its map and every sample: there are few). Safe to call before audio is unlocked. */
 export function preloadVoice(name) {
@@ -191,8 +200,8 @@ export function preloadVoice(name) {
   if (!def) return Promise.resolve();
   voiceWanted.add(name);
   if (!ac) return Promise.resolve();
-  const vs = voiceState[name] || (voiceState[name] = { map: null, keys: [], bufs: new Map(), loading: null });
-  if (vs.map || vs.loading) return vs.loading || Promise.resolve();
+  const vs = voiceState[name] || (voiceState[name] = { map: null, keys: [], bufs: new Map(), loading: null, failed: false });
+  if (vs.map || vs.loading || vs.failed) return vs.loading || Promise.resolve(); // a set that failed once is not fetched on every note
   const dir = new URL(`../../samples/${def.dir}/`, import.meta.url);
   vs.loading = fetch(new URL('map.json', dir))
     .then((r) => { if (!r.ok) throw new Error(name + ' map: HTTP ' + r.status); return r.json(); })
@@ -204,7 +213,7 @@ export function preloadVoice(name) {
         .then((buf) => { vs.bufs.set(k, buf); })))
         .then(() => { vs.keys = keys; vs.map = j.keys; });
     })
-    .catch((err) => { console.warn(name + ' samples', err); })
+    .catch((err) => { vs.failed = true; console.warn(name + ' samples', err); })
     .finally(() => { vs.loading = null; });
   return vs.loading;
 }
@@ -231,6 +240,53 @@ export function voiceNote(name, m, t, dur, vel) {
 }
 export const bassNote = (m, t, dur, vel) => voiceNote('bass', m, t, dur, vel);
 export const clarinetNote = (m, t, dur, vel) => voiceNote('clarinet', m, t, dur, vel);
+
+// ---------- the band's sampled drum kit (C3) ----------
+// Karoryfer «Unruly Drums» and VCSL clap / shaker, CC0 (app/samples/kit/CREDITS.md). Only the band plays it (through the
+// speakers backend, music/bandout.js); the exercises, the metronome and the count-in keep the synthesised drum() below.
+// kit/map.json: kinds = { kind: [{ file, below?, vol }] }: the first layer whose `below` is above the velocity plays, else
+// the last; vol (dB) puts the kind where the synthesised drum of that kind sat against the double bass (measured,
+// scripts/band_samples.py). KIT_GAIN: the one overall kit level, to tune by ear.
+export const KIT_GAIN = 1;
+const KIT_DIR = new URL('../../samples/kit/', import.meta.url);
+let kit = null, kitLoading = null, kitFailed = false, kitWanted = false;
+/** Load the kit (its map and every file, ~150 KB). Safe to call before audio is unlocked. */
+export function preloadKit() {
+  kitWanted = true;
+  if (!ac || kit || kitLoading || kitFailed) return kitLoading || Promise.resolve();
+  kitLoading = fetch(new URL('map.json', KIT_DIR))
+    .then((r) => { if (!r.ok) throw new Error('kit map: HTTP ' + r.status); return r.json(); })
+    .then((j) => {
+      const files = [...new Set(Object.values(j.kinds || {}).flatMap((ls) => ls.map((l) => l.file)))];
+      const bufs = new Map();
+      return Promise.all(files.map((f) => fetch(new URL(f + '.mp3', KIT_DIR))
+        .then((r) => { if (!r.ok) throw new Error('kit ' + f + ': HTTP ' + r.status); return r.arrayBuffer(); })
+        .then((ab) => new Promise((res, rej) => ac.decodeAudioData(ab, res, rej)))
+        .then((buf) => { bufs.set(f, buf); })))
+        .then(() => { kit = { kinds: j.kinds, bufs }; });
+    })
+    .catch((err) => { kitFailed = true; console.warn('kit samples', err); })
+    .finally(() => { kitLoading = null; });
+  return kitLoading;
+}
+export const kitReady = () => !!kit;
+/** A kit hit: vel 0..1 scales the gain; layerVel (default vel: the groove's velocity before the volume) picks the layer.
+ *  false when the kit has not loaded or has no such kind: the caller plays drum() instead. */
+export function kitDrum(kind, t, vel = 0.7, layerVel = vel) {
+  if (!ac) return false;
+  if (!kit) { preloadKit(); return false; }
+  const layers = kit.kinds[kind];
+  if (!layers || !layers.length) return false;
+  const L = layers.find((l) => l.below != null && layerVel < l.below) || layers[layers.length - 1];
+  const buf = kit.bufs.get(L.file);
+  if (!buf) return false;
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = buf;
+  g.gain.value = Math.min(4, Math.max(0, vel) * KIT_GAIN * Math.pow(10, (L.vol || 0) / 20));
+  src.connect(g); g.connect(bus);
+  src.start(t); src.stop(t + buf.duration + 0.05);
+  return true;
+}
 
 export function click(t, strong) {
   if (!ac) return;

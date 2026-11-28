@@ -146,8 +146,8 @@ export function mountPartner(ctx) {
       ctx: { bars, inst, licks, blues, melody }, ch: {}, pn: {}, made: new Set(), dt: {}, ev: [], ei: 0,
       end: st.format === 'session' ? { at: sessionBars(NB), ...endingOf(bars, ending, inst) } : null
     };
-    [st.style.compVoice, st.style.padVoice].forEach((v) => { if (v && v !== 'piano') audio.preloadVoice(v); }); // C3: the sample sets
-    // the programs go out now; the count-in gives them time to land before the first band note
+    // the programs go out now; the count-in gives them time to land before the first band note; on the speakers start()
+    // fetches the style's sample sets (comp / pad voice, the kit)
     sink = ctx.bandOut({ style: st.style, partner: st.partner, pianoSnd: settings.pianoSnd }); sink.start();
     g = 0;
     ctx.onRun(true);

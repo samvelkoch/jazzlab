@@ -4,8 +4,9 @@
 //   out.drum(kind, time, vel)
 //   out.start() / out.stop() / out.setVol(vg)
 // time is the audio clock (audio.now()), vel 0..1 already scaled by the band volume, as the speakers always took it.
-//   'speakers' (default): exactly the calls of before (audio.bassNote / voiceNote / saxNote / clarinetNote / drum, the piano
-//     voice through the old play1: a connected MIDI piano on channel 1 when settings.pianoSnd, else the sampled piano).
+//   'speakers' (default): the calls of before (audio.bassNote / voiceNote / saxNote / clarinetNote, the piano voice through
+//     the old play1: a connected MIDI piano on channel 1 when settings.pianoSnd, else the sampled piano); C3: the comp / pad
+//     voices sampled (organ, guitar, vibes) once loaded, the drums the sampled kit (audio.kitDrum) once loaded, else drum.
 //   'piano': the same events to the Roland FP-30X on their own channels, the MIDI timestamp for the same musical time
 //     (performance.now() + (time - audio.now()) * 1000, as play1 always did); a part in band.outOff, a part with no
 //     channel, or any note the output refuses (it went away) sounds from the speakers instead.
@@ -86,9 +87,18 @@ export const backendOf = (mode, canPlay) => (mode === 'piano' && canPlay ? 'pian
 export const routeOf = (part, { mode, canPlay, outOff = [] }) => (backendOf(mode, canPlay) === 'piano' && !(outOff || []).includes(part) ? 'piano' : 'speakers');
 
 /** The speakers: the calls of before. setup = { style, partner, pianoSnd }; audio = music/audio.js; midi = { state,
- *  sendNote, silence }; voiceFor = music/jam.js voiceFor. */
-export function speakersOut({ setup, audio, midi, voiceFor, perfNow = () => performance.now() }) {
-  let sentMidi = false;
+ *  sendNote, silence }; voiceFor = music/jam.js voiceFor. parts = the parts that sound here (null = all: pianoOut passes
+ *  the ones it leaves to the speakers).
+ *  C3: start() loads the sample sets these parts need (the style's comp / pad voice, the kit), nothing else; until a set
+ *  has arrived its notes are the piano (voiceFor / voiceNote) and its drums the synthesised audio.drum. Start is not held
+ *  back: the count-in usually covers the load, a slow network hears a few bars of the stand-ins.
+ *  drum: the kit sample of the kind (a grid-16 hat = the closed hat, 'hat16'), else audio.drum. vg = the band volume the
+ *  velocities arrive scaled by (setVol follows it): the kit picks its layer by the unscaled velocity. */
+export function speakersOut({ setup, audio, midi, voiceFor, vg = 1, perfNow = () => performance.now(), parts = null }) {
+  let sentMidi = false, level = clamp(vg, 0.05, 1);
+  const here = (p) => !parts || parts.includes(p);
+  const grid = setup.style && setup.style.groove ? setup.style.groove.grid : 8;
+  const dGain = setup.style && setup.style.drumGain != null ? setup.style.drumGain : 1;
   // the piano voice: a connected MIDI piano on channel 1 (settings.pianoSnd), else the sampled piano
   function play1(m, time, dur, v) {
     if (setup.pianoSnd && midi.state().canPlay) { const onMs = perfNow() + (time - audio.now()) * 1000; if (midi.sendNote(m, 25 + 130 * v, onMs, onMs + dur * 1000)) { sentMidi = true; return; } }
@@ -96,9 +106,16 @@ export function speakersOut({ setup, audio, midi, voiceFor, perfNow = () => perf
   }
   return {
     kind: 'speakers',
-    start() { sentMidi = false; },
+    start() {
+      sentMidi = false;
+      const st = setup.style || {}, vs = new Set();
+      if (here('comp') && st.compVoice) vs.add(st.compVoice);
+      if (here('pad') && st.pad && st.pad.length) vs.add(st.padVoice || st.compVoice);
+      vs.forEach((v) => { if (v && v !== 'piano' && audio.preloadVoice) audio.preloadVoice(v); });
+      if (here('drums') && audio.preloadKit) audio.preloadKit();
+    },
     stop() { if (sentMidi) midi.silence(); sentMidi = false; },
-    setVol() {},
+    setVol(v) { level = clamp(v, 0.05, 1); },
     note(part, m, time, dur, vel, opts = {}) {
       if (part === 'bass') { audio.bassNote(m, time, dur, vel); return; }
       if (part === 'partner') {
@@ -112,7 +129,11 @@ export function speakersOut({ setup, audio, midi, voiceFor, perfNow = () => perf
       const voice = opts.voice || voiceFor(part === 'pad' ? style.padVoice || style.compVoice : style.compVoice, audio.voiceReady);
       if (voice === 'piano') play1(m, time, dur, vel); else audio.voiceNote(voice, m, time, dur, vel);
     },
-    drum(kind, time, vel) { audio.drum(kind, time, vel); }
+    drum(kind, time, vel) {
+      // the layer goes by the groove's own velocity: vel arrives scaled by the band volume and the style's drumGain
+      const k = kind === 'hat' && grid === 16 ? 'hat16' : kind;
+      if (!(audio.kitDrum && audio.kitDrum(k, time, vel, clamp(vel / (level * dGain), 0, 1)))) audio.drum(kind, time, vel);
+    }
   };
 }
 
@@ -120,9 +141,9 @@ export function speakersOut({ setup, audio, midi, voiceFor, perfNow = () => perf
  *  vg = the band volume (0..1) the band's velocities arrive scaled by (not the partner's): on the piano the level is CC7,
  *  the velocity the dynamics. */
 export function pianoOut({ setup, audio, midi, voiceFor, outOff = [], vg = 1, perfNow = () => performance.now() }) {
-  const spk = speakersOut({ setup, audio, midi, voiceFor, perfNow });
   const plan = bandPlan(setup.style, setup.partner).filter((p) => !outOff.includes(p.part));
   const onPiano = new Set(plan.map((p) => p.part));
+  const spk = speakersOut({ setup, audio, midi, voiceFor, vg, perfNow, parts: PARTS.filter((p) => !onPiano.has(p)) });
   const grid = setup.style.groove ? setup.style.groove.grid : 8;
   let level = clamp(vg, 0.05, 1), live = false;
   const msOf = (time) => perfNow() + (time - audio.now()) * 1000;
@@ -146,7 +167,7 @@ export function pianoOut({ setup, audio, midi, voiceFor, outOff = [], vg = 1, pe
       if (midi.bandLock) midi.bandLock(false);
     },
     setVol(v) {
-      level = clamp(v, 0.05, 1);
+      level = clamp(v, 0.05, 1); spk.setVol(v);
       if (live) plan.forEach((p) => midi.sendCC(p.ch, 7, volCC(p.part, level)));
     },
     note(part, m, time, dur, vel, opts = {}) {
