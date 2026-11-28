@@ -304,8 +304,9 @@ const DICT = {
     dataBad_json: 'Это не JSON-файл. Ничего не изменено.', dataBad_format: 'Это не файл прогресса Jazzlab. Ничего не изменено.',
     dataBad_data: 'Файл повреждён: нет данных. Ничего не изменено.', dataFail: 'Не удалось записать данные: ничего не изменено.',
     dataNoStorage: 'Хранилище браузера недоступно (приватный режим?).'
-    // accompaniment (jam.js): free play over a light band
-    , jamTitle: 'Аккомпанемент', jamKicker: 'СВОБОДНАЯ ИГРА', jamStyle: 'Стиль', jamForm: 'Форма', jamTempo: 'Темп',
+    // the band (band.js): «Один» (jam.js) and «С партнёром» (session.js), style packs
+    , bandTitle: 'Бэнд', bandHow: 'Как играем', bandSolo: 'Один', bandPartner: 'С партнёром', bandPacks: 'Стили',
+    jamKicker: 'СВОБОДНАЯ ИГРА', jamStyle: 'Стиль', jamForm: 'Форма', jamTempo: 'Темп',
     jamVol: 'Громкость фона', jamVolDown: 'Тише', jamVolUp: 'Громче', jamVariety: 'Разнообразие', jamVarLow: 'мало', jamVarHigh: 'много',
     jamMode: 'Подсветка', jamModeChords: 'по аккордам', jamModeSimple: 'одна гамма', jamNoSimple: 'Для этой формы только по аккордам',
     jamNoChange: 'аккорд не меняется', jamThisBar: 'в этом такте', jamInBars: 'через {n} {w}', jamBarsW: 'такт|такта|тактов',
@@ -313,7 +314,7 @@ const DICT = {
     jamHintPlay: 'Здесь нет ошибок. «Дом» звучит как конец фразы, «висит» просит продолжения.',
     jamCardAbout: 'Лёгкий фон: контрабас, аккорды, барабаны. Ты играешь правой рукой что хочешь, без задания и оценки.', jamCardGo: 'Играть с фоном'
     // jam session (session.js): the band, a partner and you take turns
-    , sessTitle: 'Джем', sessKicker: 'ИГРАЕМ ПО ОЧЕРЕДИ', sessBand: 'Бэнд', sessBandLine: 'контрабас · аккорды · барабаны', sessBandDrums: 'барабаны',
+    , sessBand: 'Бэнд', sessBandLine: 'контрабас · аккорды · барабаны', sessBandDrums: 'барабаны',
     sessPartner: 'Партнёр', sessSax: 'Саксофон', sessClarinet: 'Кларнет', sessPiano: 'Пианист', sessBass: 'Контрабас', sessDrums: 'Барабаны', sessYou: 'Ты', sessFormat: 'Формат',
     sessFmt_qa: 'Вопрос — ответ', sessFmt_fours: 'Четвёрки', sessFmt_session: 'Сессия',
     sessPlays_sax: 'Играет саксофон', sessPlays_clarinet: 'Играет кларнет', sessPlays_piano: 'Играет пианист', sessPlays_bass: 'Играет контрабас', sessPlays_drums: 'Играют барабаны', sessYourTurn: 'Твоя очередь', sessReady: 'Готовься',
@@ -337,8 +338,7 @@ const DICT = {
     pGen_blues: 'блюза', pGen_bossa: 'боссы', pGen_std: 'стандартов',
     // «Играть» (play.js): free play, no passing and no order
     navPlay: 'Играть', playCap: 'Играть для удовольствия', playLead: 'Здесь нет зачёта и порядка. Играй что хочешь.',
-    playJam: 'Аккомпанемент', playJamLine: 'Только бэнд: играй один, сколько хочешь.',
-    playSession: 'Джем', playSessionLine: 'Бэнд и партнёр: саксофон, кларнет, пианист, контрабас или барабаны. Играете по очереди.',
+    playBand: 'Бэнд', playBandLine: 'Играй один под бэнд или по очереди с партнёром: саксофон, кларнет, пианист, контрабас или барабаны.',
     playRiffsLine: '{n} {w}: простучи и сыграй.', playRhythmW: 'короткий ритм|коротких ритма|коротких ритмов',
     playChordsLine: 'Что значит C7 или Dm7b5 и как взять его рукой.', playWikiLine: 'Короткие заметки о блюзе, боссе и пьесах.',
     playCircle: 'Круг', playCircleLine: 'Аккорды наших пьес на одной картинке. Нажми и послушай.',
@@ -654,8 +654,9 @@ const DICT = {
     dataBad_json: 'This is not a JSON file. Nothing was changed.', dataBad_format: 'This is not a Jazzlab progress file. Nothing was changed.',
     dataBad_data: 'The file is damaged: no data. Nothing was changed.', dataFail: 'Could not write the data: nothing was changed.',
     dataNoStorage: 'Browser storage is not available (private mode?).'
-    // accompaniment (jam.js): free play over a light band
-    , jamTitle: 'Accompaniment', jamKicker: 'FREE PLAY', jamStyle: 'Style', jamForm: 'Form', jamTempo: 'Tempo',
+    // the band (band.js): «Один» (jam.js) and «С партнёром» (session.js), style packs
+    , bandTitle: 'Band', bandHow: 'How we play', bandSolo: 'Alone', bandPartner: 'With a partner', bandPacks: 'Styles',
+    jamKicker: 'FREE PLAY', jamStyle: 'Style', jamForm: 'Form', jamTempo: 'Tempo',
     jamVol: 'Band volume', jamVolDown: 'Softer', jamVolUp: 'Louder', jamVariety: 'Variety', jamVarLow: 'little', jamVarHigh: 'a lot',
     jamMode: 'Keys', jamModeChords: 'by chord', jamModeSimple: 'one scale', jamNoSimple: 'This form has only the by-chord view',
     jamNoChange: 'the chord stays', jamThisBar: 'in this bar', jamInBars: 'in {n} {w}', jamBarsW: 'bar|bars',
@@ -663,7 +664,7 @@ const DICT = {
     jamHintPlay: 'There are no mistakes here. «Home» sounds like the end of a phrase, «hangs» asks for more.',
     jamCardAbout: 'A light band: double bass, chords, drums. You play anything with your right hand, no task and no score.', jamCardGo: 'Play with the band'
     // jam session (session.js): the band, a partner and you take turns
-    , sessTitle: 'Jam', sessKicker: 'TAKING TURNS', sessBand: 'Band', sessBandLine: 'double bass · chords · drums', sessBandDrums: 'drums',
+    , sessBand: 'Band', sessBandLine: 'double bass · chords · drums', sessBandDrums: 'drums',
     sessPartner: 'Partner', sessSax: 'Saxophone', sessClarinet: 'Clarinet', sessPiano: 'Pianist', sessBass: 'Double bass', sessDrums: 'Drums', sessYou: 'You', sessFormat: 'Format',
     sessFmt_qa: 'Question — answer', sessFmt_fours: 'Fours', sessFmt_session: 'Session',
     sessPlays_sax: 'Sax plays', sessPlays_clarinet: 'Clarinet plays', sessPlays_piano: 'Pianist plays', sessPlays_bass: 'Bass plays', sessPlays_drums: 'Drums play', sessYourTurn: 'Your turn', sessReady: 'Get ready',
@@ -687,8 +688,7 @@ const DICT = {
     pGen_blues: 'Blues', pGen_bossa: 'Bossa nova', pGen_std: 'Standards',
     // «Play» (play.js): free play, no passing and no order
     navPlay: 'Play', playCap: 'Play for fun', playLead: 'No tests and no order here. Play what you like.',
-    playJam: 'Accompaniment', playJamLine: 'Just the band: play alone as long as you like.',
-    playSession: 'Jam', playSessionLine: 'The band and a partner: sax, clarinet, pianist, double bass or drums. You take turns.',
+    playBand: 'Band', playBandLine: 'Play alone over the band or take turns with a partner: sax, clarinet, pianist, double bass or drums.',
     playRiffsLine: '{n} {w}: tap them, then play.', playRhythmW: 'short rhythm|short rhythms',
     playChordsLine: 'What C7 or Dm7b5 means and how your hand takes it.', playWikiLine: 'Short notes on blues, bossa and tunes.',
     playCircle: 'Circle', playCircleLine: 'The chords of our tunes in one picture. Tap and listen.',

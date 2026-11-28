@@ -1,4 +1,4 @@
-// Jam session (#/session; spec docs/specs/2026-11-22-jam-session-design.md): the band of music/jam.js holds the form, a partner
+// Jam session (the band screen's «С партнёром», #/band; spec docs/specs/2026-11-22-jam-session-design.md): the band of music/jam.js holds the form, a partner
 // (tenor sax or a second pianist) and the learner take turns. Pure functions: no DOM, no audio, randomness only through
 // the injected `rng` (testable in node: tests/session.test.mjs).
 // The partner's notes come only from what the app already has: the phrase generators makeCall / makeMotif (music/solo.js),

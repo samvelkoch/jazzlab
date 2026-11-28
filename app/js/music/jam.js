@@ -1,4 +1,4 @@
-// Accompaniment mode (content/jam.json, jazzlab-jam/1): a light band loops over a form, the learner improvises on top.
+// The band (content/jam.json, jazzlab-jam/2): a light band loops over a form, the learner improvises on top.
 // Pure functions: no DOM, no audio, randomness only through the injected `rng` (testable in node: tests/jam.test.mjs).
 // Times are eighth slots of a 4/4 bar (t 0..7, d in eighths); notes never cross the bar line (t + d <= 8).
 import { parseChord, chordAt, barChords, fitDeg, leadPair } from './forms.js';
@@ -222,3 +222,22 @@ export function nextChange(bars, bar, slot = 0) {
 
 /** The default style of a form: bossa for a bossa form, slow blues for a 12-bar form, else swing. */
 export const defaultStyle = (form) => (form.style === 'bossa' ? 'bossa' : form.bars.length === 12 ? 'slow-blues' : 'swing');
+
+/** The pack (jam.packs, jazzlab-jam/2) a style belongs to, or the first pack. */
+export const packOf = (packs, styleId) => packs.find((p) => p.styles.includes(styleId)) || packs[0];
+
+/** The band screen's stored choices (store key `band`) seeded once from the two old screens' keys: `jam` (accompaniment:
+ *  { form, style, vol, variety, mode, bpm, open }) and `jamSession` (jam session: { form, style, vol, format, partner,
+ *  bpm, open }). The accompaniment wins where both have a value (its form, style, volume); the tempi of both are kept
+ *  (per style, the accompaniment's on a clash). tab: 'solo' unless only the jam session was ever used. */
+export function seedBand(jam, sess) {
+  const j = jam && typeof jam === 'object' ? jam : {}, s = sess && typeof sess === 'object' ? sess : {};
+  const pick = (k) => (j[k] !== undefined ? j[k] : s[k]);
+  const out = { bpm: { ...(s.bpm || {}), ...(j.bpm || {}) }, tab: j.form || !s.form ? 'solo' : 'partner' };
+  // the style belongs to the form it was chosen with: take both from the same screen
+  const src = j.form ? j : s;
+  if (src.form) { out.form = src.form; if (src.style) out.style = src.style; }
+  ['vol', 'variety', 'mode', 'format', 'partner'].forEach((k) => { if (pick(k) !== undefined) out[k] = pick(k); });
+  if (j.open || s.open) out.open = true;
+  return out;
+}

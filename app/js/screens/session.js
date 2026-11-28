@@ -1,54 +1,43 @@
-// Jam session screen (#/session, #/session/<formId>; spec docs/specs/2026-11-22-jam-session-design.md): the band of the
-// accompaniment screen (music/jam.js) holds the form, a partner (tenor sax, clarinet, a second pianist, the double bass or the drummer) and the learner take turns.
+// The band screen's «С партнёром» mode (screens/band.js mounts it; spec docs/specs/2026-11-22-jam-session-design.md): the
+// band (music/jam.js) holds the form, a partner (tenor sax, clarinet, a second pianist, the double bass or the drummer) and the learner take turns.
 // Formats: «Вопрос — ответ» (2 + 2 bars), «Четвёрки» (partner, you, drums, you), «Сессия» (head, partner solo, your solo,
 // fours, head and ending; it stops by itself). Whose turn and what the partner plays: music/session.js (pure).
 // Nothing is judged or recorded. Scheduling as jam.js: a look-ahead loop (25 ms timer, 150 ms ahead) on the audio clock.
-import { h, ICON, themeButton, midiChip, trackFootH } from '../ui.js';
-import { t, L } from '../i18n.js';
+// Form, style, tempo and volume belong to the band screen (ctx.st); this mode owns the partner and the format.
+import { h } from '../ui.js';
+import { t } from '../i18n.js';
 import { store, markActive, idle } from '../store.js';
 import { nameMode } from '../music/names.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { paletteAt } from '../music/solo.js';
-import { resolveStyle, makeChorus, fillHits, endKeys, defaultStyle } from '../music/jam.js';
+import { makeChorus, fillHits, endKeys } from '../music/jam.js';
 import { turnAt, partnerTurn, drumTurn, endingOf, sessionBars, sessionMinutes, PARTNERS, FORMATS } from '../music/session.js';
 import { groove } from '../music/drums.js';
 import * as audio from '../music/audio.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
-import { paletteMarks } from './jam.js';
+import { paletteMarks, VOL, KB_LO, KB_HI } from './jam.js';
 
 const PER = 8;
-const VOL = [0.25, 0.45, 0.65, 0.85, 1]; // background volume, 5 steps (as jam.js)
-const KB_LO = 60, KB_HI = 84; // C4..C6 (as jam.js)
 const fill = (s, v) => Object.entries(v).reduce((a, [k, x]) => a.split(`{${k}}`).join(String(x)), s);
 
-/** jam = content/jam.json, forms = { id: form } (every id of jam.forms), patterns = the styles' patterns, fid = the form,
- *  melody = the form's tune (jam.melodies) or null, ending = the form's ending exercise (normalized) or null,
- *  licks = the partner's course licks (lick objects). Returns the cleanup function. */
-export function renderSession(root, { jam, forms, patterns, fid, melody, ending, licks }) {
-  const styles = jam.styles.map((s) => resolveStyle(s, patterns));
+/** Mount «С партнёром» into the band screen. ctx (band.js): { st: { style, vol, bpm }, bpmOf, band, save, jam, form,
+ *  fid, melody (the form's tune, jam.melodies, or null), ending (the form's ending exercise, normalized, or null),
+ *  licks (the partner's course licks), body, kbEl, setHint, onRun }. Returns { toggle, halt, running, locks, settings,
+ *  changed, destroy }. */
+export function mountPartner(ctx) {
+  const { jam, form, fid, melody, ending, licks, band } = ctx;
   const settings = { pianoSnd: true, ...store.get('settings', {}) };
-  const form = forms[fid], bars = form.bars, NB = bars.length;
-  const saved = store.get('jamSession', {});
-  const styleOk = (id) => styles.some((s) => s.id === id);
-  const styleId = saved.form === fid && styleOk(saved.style) ? saved.style : defaultStyle(form);
+  const bars = form.bars, NB = bars.length;
   const st = {
-    style: styles.find((s) => s.id === styleId) || styles[0],
-    vol: Math.max(1, Math.min(5, saved.vol || 3)),
-    format: FORMATS.includes(saved.format) ? saved.format : 'qa',
-    partner: PARTNERS[saved.partner] ? saved.partner : 'sax',
-    bpm: { ...(saved.bpm || {}) },
-    open: !!saved.open
+    get style() { return ctx.st.style; },
+    get vol() { return ctx.st.vol; },
+    format: FORMATS.includes(band.format) ? band.format : 'qa',
+    partner: PARTNERS[band.partner] ? band.partner : 'sax'
   };
   const blues = !!(jam.simple && jam.simple[fid] && jam.simple[fid].palette && jam.simple[fid].palette.scale === 'blues');
-  const bpmOf = () => st.bpm[st.style.id] || st.style.tempo;
-  const save = () => store.set('jamSession', { form: fid, style: st.style.id, vol: st.vol, format: st.format, partner: st.partner, bpm: st.bpm, open: st.open });
+  const bpmOf = ctx.bpmOf;
+  const save = () => ctx.save({ format: st.format, partner: st.partner });
   const endBars = () => endingOf(bars, ending, PARTNERS[st.partner]).bars;
-
-  // ---------- layout ----------
-  const header = h('header.top', null,
-    h('a.iconbtn', { href: '#/play', 'aria-label': t('back'), title: t('back'), html: ICON.back }),
-    h('div.titles', null, h('span.kicker', null, t('sessKicker')), h('span.title', null, `${t('sessTitle')} · ${L(form.title)}`)),
-    h('div.grow'), midiChip(), themeButton());
 
   // a text toggle / tab row: every change stops a running session and goes back to bar 1
   function choice(cls, items, value, cb, label, role) {
@@ -79,42 +68,13 @@ export function renderSession(root, { jam, forms, patterns, fid, melody, ending,
   const secEl = h('span.ssec');
   const strip = h('div.fvnow.sstrip', null, h('div.sturn', null, word, squares), h('div.sside', null, h('span.fvlabel', null, t('fvNow')), chordEl, secEl));
 
-  // settings: form, style, tempo, band volume
-  const formSel = h('select.jamform', { 'aria-label': t('jamForm'), onchange: () => {
-    if (run) halt();
-    const nf = formSel.value;
-    store.set('jamSession', { ...store.get('jamSession', {}), form: nf, style: defaultStyle(forms[nf]) });
-    location.replace(`#/session/${nf}`); // the route renders the new form (no new history entry)
-  } }, ...jam.forms.filter((id) => forms[id]).map((id) => h('option', { value: id, selected: id === fid }, L(forms[id].title))));
-  const styleSeg = choice('div.seg.jamstyles', styles.map((s) => [s.id, L(s.title)]), st.style.id, (v) => { st.style = styles.find((s) => s.id === v); save(); paintBpm(); paintHint(); }, t('jamStyle'));
-  const bpmOut = h('output.bpm');
-  const tempoBox = h('div.stepper', null,
-    h('button', { type: 'button', 'aria-label': t('slower'), onclick: () => setBpm(bpmOf() - 4) }, '−'), bpmOut,
-    h('button', { type: 'button', 'aria-label': t('faster'), onclick: () => setBpm(bpmOf() + 4) }, '+'));
-  const volOut = h('output.jamvol', { 'aria-live': 'polite' });
-  const volBox = h('div.stepper.jamvolbox', { role: 'group', 'aria-label': t('jamVol') },
-    h('button', { type: 'button', 'aria-label': t('jamVolDown'), onclick: () => setVol(st.vol - 1) }, '−'), volOut,
-    h('button', { type: 'button', 'aria-label': t('jamVolUp'), onclick: () => setVol(st.vol + 1) }, '+'));
-  const lab = (text, el) => h('div.jamctl', null, h('span.fvlabel', null, text), el);
-  const setBox = h('details.jamset', { open: st.open, ontoggle: () => { st.open = setBox.open; save(); } },
-    h('summary', null, t('settings')),
-    h('div.jamrow', null, lab(t('jamForm'), formSel), lab(t('jamStyle'), styleSeg), lab(t('jamTempo'), tempoBox), lab(t('jamVol'), volBox)));
-
-  const panel = h('section.panel.formpanel.jampanel.sesspanel', null, stage, fmtTabs, strip, setBox);
-  const kbEl = h('div');
-  const kbPanel = h('section.panel.kbpanel', null, kbEl);
-  const footHint = h('span.foothint');
-  const primary = h('button.btn.accent.xl', { type: 'button', onclick: () => toggle() });
-  const footer = h('footer.actions', null, footHint, h('div.grow'), primary);
-  const screen = h('div.exscreen.formscreen.jamscreen.sessionscreen', null, header, h('main.ex', null, panel, kbPanel), footer);
-  root.replaceChildren(screen);
-  const footRO = trackFootH(screen, footer);
+  ctx.body.replaceChildren(stage, fmtTabs, strip);
 
   // ---------- keyboard: the palette of the moment + the partner's sounding keys ----------
   audio.preloadPiano(33, 98); // the band's chords, the second pianist up to C7
   audio.preloadVoice('bass'); audio.preloadVoice('clarinet');
   audio.preloadSax(PARTNERS.sax.lo, PARTNERS.sax.hi);
-  const kb = createKeyboard(kbEl, [KB_LO, KB_HI], { names: nameMode(settings, 'key'), exact: true, center: 72, onPress: (m) => {
+  const kb = createKeyboard(ctx.kbEl, [KB_LO, KB_HI], { names: nameMode(settings, 'key'), exact: true, center: 72, onPress: (m) => {
     audio.ensureAudio(); audio.pianoNote(m, audio.now() + 0.01, 0.5, 0.55); lastKey = performance.now(); markActive();
   } });
   let palMap = {}, palKey = '', lastKey = -1e9;
@@ -158,14 +118,10 @@ export function renderSession(root, { jam, forms, patterns, fid, melody, ending,
     if (doneMsg) { word.textContent = t('sessDone'); squares.replaceChildren(); secEl.textContent = ''; }
     paintPal(0, 0);
   }
-  function paintBpm() { bpmOut.innerHTML = `♩ ${bpmOf()}`; }
-  function setBpm(v) { if (run) halt(); st.bpm[st.style.id] = Math.max(40, Math.min(200, Math.round(v))); save(); paintBpm(); paintHint(); }
-  function setVol(v) { if (run) halt(); st.vol = Math.max(1, Math.min(5, v)); save(); volOut.textContent = `${st.vol} / 5`; }
-  function paintPrimary() { primary.innerHTML = run ? ICON.stop + `<span>${t('stop')}</span>` : ICON.play + `<span>${t('play')}</span>`; }
   function paintHint() {
-    footHint.textContent = st.format === 'fours' ? t('sessHintFours')
+    ctx.setHint(st.format === 'fours' ? t('sessHintFours')
       : st.format === 'session' ? fill(t('sessHintSession'), { n: sessionMinutes(NB, bpmOf(), endBars()) })
-        : t('sessHint');
+        : t('sessHint'));
   }
 
   function play1(m, time, dur, v) { // the band and the second pianist: the piano (or the MIDI piano, as jam.js)
@@ -196,7 +152,7 @@ export function renderSession(root, { jam, forms, patterns, fid, melody, ending,
       end: st.format === 'session' ? { at: sessionBars(NB), ...endingOf(bars, ending, inst) } : null
     };
     g = 0; beatTime = t0; sentMidi = false;
-    screen.classList.add('playing'); paintPrimary();
+    ctx.onRun(true);
     timer = setInterval(schedule, 25); schedule(); raf = requestAnimationFrame(tick);
   }
   const gen = (c) => makeChorus(run.style, bars, { chorus: c, variety: 'low', rng: Math.random, prev: run.ch[c - 1] ? run.ch[c - 1].prev : null });
@@ -279,24 +235,22 @@ export function renderSession(root, { jam, forms, patterns, fid, melody, ending,
   function halt(done = false) {
     clearInterval(timer); cancelAnimationFrame(raf); queue = [];
     const was = run; run = null;
-    screen.classList.remove('playing');
     if (was) { audio.hush(); if (sentMidi) silence(); }
     sounding.clear(); palKey = '';
-    idle(); paintPrimary(); paintIdle(done);
+    idle(); ctx.onRun(false); paintIdle(done);
   }
   function toggle() { if (run) halt(); else start(); }
 
   // ---------- input: the learner's notes sound and light, nothing is judged ----------
   const offNote = onNote((e) => { kb.down(e.note, e.type === 'on'); if (e.type === 'on') { lastKey = performance.now(); markActive(); } });
-  const onKey = (e) => { if (e.code === 'Space' && !(e.target.closest && e.target.closest('input,select,textarea,summary,button'))) { e.preventDefault(); toggle(); } };
-  document.addEventListener('keydown', onKey);
 
-  paintBpm(); setVol(st.vol); paintPrimary(); paintHint(); paintIdle();
+  paintHint(); paintIdle();
 
-  return () => {
-    if (run) halt();
-    if (footRO) footRO.disconnect();
-    offNote(); document.removeEventListener('keydown', onKey);
-    header.querySelectorAll('.chip').forEach((c) => c._cleanup && c._cleanup());
+  return {
+    toggle, halt: () => halt(), running: () => !!run,
+    locks: false, // a change of form, style or tempo stops a running session and goes back to bar 1 (the jam session's rule)
+    settings: [],
+    changed: paintHint,
+    destroy() { if (run) halt(); offNote(); }
   };
 }

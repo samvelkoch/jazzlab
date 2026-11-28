@@ -1,5 +1,10 @@
 {
-  "$format": "jazzlab-jam/1",
+  "$format": "jazzlab-jam/2",
+  "packs": [
+    { "id": "blues", "title": { "ru": "Блюз", "en": "Blues" }, "styles": ["slow-blues", "boogie"] },
+    { "id": "swing", "title": { "ru": "Свинг", "en": "Swing" }, "styles": ["swing", "ballad"] },
+    { "id": "bossa", "title": { "ru": "Босса", "en": "Bossa" }, "styles": ["bossa"] }
+  ],
   "forms": ["blues-c", "blues-c-ta", "tinroof-c", "blue-bossa", "corcovado-c", "ipanema-f", "wave-d", "std-f", "aim-f", "bbb-g", "hsr-f", "sgb-f", "tft-f"],
   "melodies": { "blues-c": "stl-c", "tinroof-c": "tinroof-c", "blue-bossa": "bossa-cm", "std-f": "std-f", "aim-f": "aim-f",
     "bbb-g": "bbb-g", "hsr-f": "hsr-f", "sgb-f": "sgb-f", "tft-f": "tft-f" },
@@ -22,6 +27,7 @@
     {
       "id": "slow-blues",
       "title": { "ru": "Медленный блюз", "en": "Slow blues" },
+      "does": { "ru": "Медленно и тяжело: бас и долгие аккорды держат каждый такт, барабаны неспешно раскачивают.", "en": "Slow and heavy: the bass and long chords hold every bar, the drums rock gently." },
       "tempo": 60, "swing": true, "drums": "swing", "drumGain": 0.9, "walk": false,
       "bass": [
         { "id": "p1", "level": 1, "pattern": "p1" },
@@ -38,6 +44,7 @@
     {
       "id": "swing",
       "title": { "ru": "Свинг", "en": "Swing" },
+      "does": { "ru": "Легко и бодро: контрабас шагает на каждый счёт, аккорды отвечают коротко.", "en": "Light and lively: the double bass steps on every beat, short, light chords between the steps." },
       "tempo": 92, "swing": true, "drums": "swing", "drumGain": 0.9, "walk": true,
       "bass": [],
       "comp": [
@@ -50,6 +57,7 @@
     {
       "id": "boogie",
       "title": { "ru": "Буги", "en": "Boogie" },
+      "does": { "ru": "Весело и упруго: бас без остановки гоняет одну фигуру вверх и вниз по аккорду.", "en": "Bouncy and fun: the bass keeps rolling one figure up and down each chord." },
       "tempo": 96, "swing": true, "drums": "swing", "drumGain": 1, "walk": false,
       "bass": [
         { "id": "p2", "level": 1, "pattern": "p2" },
@@ -75,6 +83,7 @@
     {
       "id": "bossa",
       "title": { "ru": "Босса", "en": "Bossa" },
+      "does": { "ru": "Ровно и мягко: бразильский ритм в басе и аккордах, тихие барабаны.", "en": "Even and soft: a Brazilian rhythm in the bass and chords, quiet drums." },
       "tempo": 96, "swing": false, "drums": "bossa", "drumGain": 0.9, "walk": false,
       "bass": [
         { "id": "b1", "level": 1, "pattern": "b1" },
@@ -90,6 +99,7 @@
     {
       "id": "ballad",
       "title": { "ru": "Баллада", "en": "Ballad" },
+      "does": { "ru": "Тихо и медленно: долгие аккорды, редкий бас, барабаны едва слышны.", "en": "Quiet and slow: long chords, a sparse bass, drums barely there." },
       "tempo": 60, "swing": false, "drums": "straight", "drumGain": 0.45, "walk": false,
       "bass": [
         { "id": "halves", "level": 1, "events": [{ "t": 0, "d": 4, "deg": 0 }, { "t": 4, "d": 4, "deg": 0 }] },
