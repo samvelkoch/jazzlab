@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jazzlab: макеты 28.11</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800;900&family=Sofia+Sans:wght@400;500;700&display=swap">
+<style>
+/* Static mockups, not app code. Language «Обложка», dark theme tokens of app/css/app.css. */
+:root {
+  --bg: #0e0e0f; --fg: #f3f2ed; --muted: #a3a29c; --hair: #3a3a3d; --hot: #ffd400;
+  --ok: #5fd08a; --meh: #e9b43a; --bad: #ff6b82;
+  --ivory: #e9e8e3; --ebony: #0a0a0a; --key-ink: #111111; --key-paper: #ffffff; --lbl: #5f5f5f;
+  --rh-key: #5b2fd6; --rh-tint: #bbcaf3;
+  --display: "Sofia Sans Extra Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Sofia Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 400 16px/1.45 var(--body); overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; border-radius: 0; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.disp { font: 800 30px/.92 var(--display); text-transform: uppercase; letter-spacing: .005em; }
+.cap { font: 700 12px/1.3 var(--body); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.muted { color: var(--muted); }
+
+/* page */
+.top { display: flex; align-items: center; min-height: 40px; padding: 0 24px; border-bottom: 3px solid var(--fg); }
+main { max-width: 1360px; margin: 0 auto; padding: 0 24px; }
+section { padding: 32px 0 56px; }
+section + section { border-top: 3px solid var(--fg); }
+section > h2 { font: 800 clamp(40px, 7vw, 72px)/.92 var(--display); text-transform: uppercase; }
+.problem { margin-top: 10px; font-size: 18px; max-width: 60em; }
+.vars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 40px; margin-top: 28px; }
+.var { min-width: 0; border-top: 1px solid var(--fg); padding-top: 10px; }
+.vhead { display: flex; align-items: baseline; gap: 14px; min-height: 58px; margin-bottom: 8px; }
+.frames .vhead { min-height: 0; }
+.vname { flex: none; font: 800 44px/.9 var(--display); text-transform: uppercase; min-width: 1ch; }
+.vname.s { font-size: 30px; }
+.vdesc { font-size: 15px; line-height: 1.3; }
+.vact { display: flex; align-items: center; gap: 18px; min-height: 36px; margin: 6px 0 4px; }
+.play { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font: 800 22px/1 var(--display); text-transform: uppercase; padding-top: 3px; border-bottom: 2px solid var(--fg); }
+.play::before { content: ""; width: 10px; height: 12px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); margin-top: -3px; }
+.play:hover { background: var(--fg); color: var(--bg); }
+.step-cap { margin-left: auto; font-variant-numeric: tabular-nums; }
+.note { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--fg); font-size: 16px; }
+.src { margin-top: 20px; font-size: 14px; color: var(--muted); }
+
+/* keyboard (copy of app/css/app.css rules, with the same 62% / 60% proportions) */
+.kbscroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+.kbin { position: relative; min-width: 600px; }
+.kb { position: relative; height: 170px; display: flex; user-select: none; -webkit-user-select: none;
+  border: 2px solid var(--key-ink); border-right-width: 1px; background: var(--key-ink); }
+.key { position: relative; }
+.white { flex: 1; background: var(--ivory); border: 0; border-right: 1px solid var(--key-ink); color: var(--key-ink);
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 8px; gap: 6px; z-index: 1; }
+.black { position: absolute; top: 0; height: 60%; background: var(--ebony); z-index: 2; color: var(--key-paper);
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 6px; gap: 4px; }
+.lbl { order: 2; position: relative; z-index: 1; font-size: 11px; font-weight: 700; color: var(--lbl); line-height: 1.1; text-align: center; }
+.black .lbl { display: none; }
+.badge { order: 1; position: relative; z-index: 1; width: 26px; height: 26px; display: none; align-items: center; justify-content: center;
+  font: 700 14px/1 var(--body); color: var(--key-ink); background: var(--key-paper); }
+.black .badge { width: 22px; height: 22px; font-size: 13px; }
+.badge:empty { display: none !important; }
+/* NOW */
+.key.now { background: var(--rh-key); }
+.key.now .lbl { color: #fff; }
+.key.now .badge { display: flex; }
+/* NEXT (tint + 5px bar, finger in a purple square) */
+.white.nx { box-shadow: inset 0 -5px 0 var(--rh-key), inset 0 -46px 0 var(--rh-tint); }
+.black.nx { background: color-mix(in srgb, var(--rh-key) 45%, var(--ebony)); box-shadow: inset 0 -5px 0 var(--rh-key); }
+.key.nx .badge { display: flex; width: 22px; height: 22px; font-size: 12px; color: #fff; background: var(--rh-key); }
+/* BAR only: the thin 5px bar at the bottom edge, no fill, no finger */
+.key.bar { box-shadow: inset 0 -5px 0 var(--rh-key); }
+
+/* Section 1 variants */
+.v-a .black.now { background: color-mix(in srgb, var(--rh-key) 65%, #000); border: 2px solid var(--key-ink); border-top: 0; }
+.v-b .white.now { background: var(--ivory); }
+.v-b .white.now::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: var(--rh-key); z-index: 0; }
+.v-b .black.now { border: 2px solid var(--key-ink); border-top: 0; }
+.v-c .black.now { background: var(--ebony); padding-bottom: 17px; }
+.v-c .black.now::before { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; bottom: 3px; background: var(--rh-key); z-index: 0; }
+.v-c .black.now .badge { width: 20px; height: 20px; font-size: 12px; }
+
+/* Section 2: path strip over the keys (variant B) */
+.strip { position: relative; height: 34px; margin-bottom: 6px; }
+.strip svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.strip polyline { fill: none; stroke: var(--fg); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+.sq { position: absolute; transform: translateX(-50%); min-width: 16px; height: 16px; padding: 0 3px; display: flex; align-items: center; justify-content: center;
+  background: #fff; color: #111; border: 1px solid #111; font: 800 12px/1 var(--body); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sq.first { background: var(--hot); }
+/* Section 2: step ribbon (variant C) */
+.ribbon { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 6px; margin-top: 12px; }
+.chip { display: inline-flex; align-items: baseline; gap: 6px; min-height: 40px; padding: 7px 10px 4px; border-bottom: 3px solid var(--fg); border-top: 1px solid var(--fg);
+  font: 800 20px/1 var(--display); text-transform: uppercase; color: var(--fg); }
+.chip small { font: 700 12px/1 var(--body); letter-spacing: .06em; opacity: .75; }
+.chip:hover { background: var(--hair); }
+.chip.cur { background: var(--hot); color: #111; }
+.chip.cur small { opacity: .85; }
+.arr { align-self: center; color: var(--muted); font: 700 16px/1 var(--body); }
+
+/* Section 3: phone-like frames */
+.frames { display: grid; grid-template-columns: repeat(3, minmax(0, 420px)); gap: 40px 32px; margin-top: 28px; justify-content: start; }
+.fwrap { min-width: 0; }
+.flabel { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+.flabel .vname { font-size: 30px; }
+.frame { display: flex; flex-direction: column; min-height: 700px; border: 1px solid var(--fg); background: var(--bg); }
+.hotblock { display: block; width: 100%; text-align: left; background: var(--hot); color: #111; padding: 20px 20px 24px; container-type: inline-size; cursor: pointer; }
+.hotblock .cap { color: #3d3a2a; }
+.hotblock .huge { margin-top: 18px; font: 800 64px/.82 var(--display); text-transform: uppercase; letter-spacing: -.005em; }
+.hotblock .ex { margin-top: 18px; font: 800 34px/.95 var(--display); text-transform: uppercase; }
+.hotblock .stop { margin-top: 8px; font-size: 16px; color: #3d3a2a; }
+.hotblock:hover .huge { text-decoration: underline 6px; text-underline-offset: 6px; }
+.listsec { padding: 16px 20px 0; }
+.listsec > .cap { padding-bottom: 8px; }
+.row { display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; padding: 12px 0 12px; border-top: 1px solid var(--fg); }
+.row .n { font: 800 30px/.9 var(--display); color: var(--muted); }
+.row .t { font: 800 22px/.98 var(--display); text-transform: uppercase; }
+.row .d { margin-top: 4px; font-size: 14px; color: var(--muted); line-height: 1.3; }
+.tag { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 3px; font: 700 12px/1.3 var(--body); text-transform: uppercase; letter-spacing: .12em; color: var(--fg); }
+.tag::before { content: ""; width: 8px; height: 8px; background: var(--fg); }
+.tabs { margin-top: auto; display: flex; gap: 18px; padding: 0 20px; border-top: 3px solid var(--fg); }
+.tabs span { display: inline-flex; align-items: center; min-height: 52px; padding-top: 4px; border-bottom: 5px solid transparent; font: 800 22px/1 var(--display); text-transform: uppercase; color: var(--muted); }
+.tabs span.on { color: var(--fg); border-bottom-color: var(--fg); }
+.res { padding: 20px 20px 0; }
+.res .cap.ok { color: var(--ok); } .res .cap.meh { color: var(--meh); }
+.res .line { margin-top: 10px; font: 800 44px/.92 var(--display); text-transform: uppercase; }
+.res .prim { margin: 28px 0 0; }
+.hotblock.btnblock .huge { font-size: 48px; margin-top: 0; line-height: .86; }
+.sec { display: block; width: 100%; text-align: left; margin-top: 18px; padding: 12px 0 8px; border-top: 1px solid var(--fg); font: 800 26px/1 var(--display); text-transform: uppercase; }
+.sec:hover { background: var(--fg); color: var(--bg); padding-left: 8px; }
+.ter { display: inline-block; margin: 14px 20px 20px; font-size: 16px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+.res .sec { padding-left: 0; }
+
+@media (max-width: 1180px) { .frames { grid-template-columns: repeat(2, minmax(0, 420px)); } }
+@media (max-width: 900px) {
+  .vars { grid-template-columns: minmax(0, 1fr); }
+  main, .top { padding-left: 16px; padding-right: 16px; }
+  .frames { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="top"><span class="cap">Макеты · 28.11</span></div>
+<main>
+
+<!-- ======================= 1 ======================= -->
+<section id="s1">
+  <h2>Чёрная и белая сливаются</h2>
+  <p class="problem">В состоянии «играть сейчас» чёрная клавиша и соседние белые залиты одним фиолетовым, и ми♭ + ми + фа читаются как одно пятно.</p>
+  <div class="vars">
+    <div class="var">
+      <div class="vhead"><span class="vname s">Сейчас</span><span class="vdesc">Как есть: белая и чёрная целиком #5b2fd6, граница между ними пропадает.</span></div>
+      <div class="kbscroll"><div class="kbin v-now" data-kb="s1"><div class="kb"></div></div></div>
+    </div>
+    <div class="var">
+      <div class="vhead"><span class="vname">A</span><span class="vdesc">Тёмный тон + рамка: чёрная темнее (35% чёрного) и обведена чернью 2px по бокам и снизу.</span></div>
+      <div class="kbscroll"><div class="kbin v-a" data-kb="s1"><div class="kb"></div></div></div>
+    </div>
+    <div class="var">
+      <div class="vhead"><span class="vname">B</span><span class="vdesc">Белая только низ: «сейчас» красит нижние 40% (под чёрными), верх остаётся слоновой костью.</span></div>
+      <div class="kbscroll"><div class="kbin v-b" data-kb="s1"><div class="kb"></div></div></div>
+    </div>
+    <div class="var">
+      <div class="vhead"><span class="vname">C</span><span class="vdesc">Чёрная остаётся чёрной: фиолетовый блок с пальцем на её нижней половине, белые залиты.</span></div>
+      <div class="kbscroll"><div class="kbin v-c" data-kb="s1"><div class="kb"></div></div></div>
+    </div>
+  </div>
+  <p class="src">Пример везде один: E♭4 (палец 2), E4 (3), F4 (3), G4 (4), все в состоянии «сейчас». Пальцы на чёрных клавишах 22px (20px в C), на белых 26px: чёрная при такой ширине клавиатуры уже 27px.</p>
+</section>
+
+<!-- ======================= 2 ======================= -->
+<section id="s2">
+  <h2>В каком порядке играть фразу</h2>
+  <p class="problem">На обзоре фразы все её клавиши залиты одинаково, а цифры на клавишах это пальцы, не порядок: не видно, с чего начинать и куда идти.</p>
+  <p class="src" style="margin-top:8px">Фраза «Ответ: синяя терция и домой» (<span style="font-family:monospace">l1</span>), в до: E♭4(2) → E4(3) → G4(4) → B♭4(5) → G4(4) → F4(3) → E♭4(2) → C4(1). Ми♭ и соль встречаются дважды.</p>
+  <div class="vars">
+    <div class="var">
+      <div class="vhead"><span class="vname s">Сейчас</span><span class="vdesc">Как есть: все клавиши фразы фиолетовые с цифрами-пальцами, порядка не видно.</span></div>
+      <div class="vact"><span class="cap">без движения</span></div>
+      <div class="kbscroll"><div class="kbin v-now" data-kb="s2now"><div class="kb"></div></div></div>
+    </div>
+    <div class="var">
+      <div class="vhead"><span class="vname">A</span><span class="vdesc">Бегущая подсветка: в покое сплошная только первая нота, вторая «следующая», остальные тонкой полоской.</span></div>
+      <div class="vact"><button class="play" id="pA">Показать</button><span class="cap step-cap" id="capA"></span></div>
+      <div class="kbscroll"><div class="kbin" data-kb="s2a"><div class="kb"></div></div></div>
+    </div>
+    <div class="var">
+      <div class="vhead"><span class="vname">B</span><span class="vdesc">След над клавишами: все клавиши с бледной подсветкой и пальцами, над ними номера шагов на линии.</span></div>
+      <div class="vact"><button class="play" id="pB">Показать</button></div>
+      <div class="kbscroll"><div class="kbin" data-kb="s2b" id="kinB"><div class="strip" id="strip"><svg viewBox="0 0 600 34" preserveAspectRatio="none" aria-hidden="true"><polyline id="poly" points=""/></svg></div><div class="kb"></div></div></div>
+    </div>
+    <div class="var">
+      <div class="vhead"><span class="vname">C</span><span class="vdesc">Лента по шагам: на клавиатуре только «сейчас» и «дальше», под ней шаги; щелчок по шагу переносит подсветку.</span></div>
+      <div class="vact"><button class="play" id="pC">Показать</button><span class="cap step-cap" id="capC"></span></div>
+      <div class="kbscroll"><div class="kbin" data-kb="s2c"><div class="kb"></div></div></div>
+      <div class="ribbon" id="ribbon"></div>
+    </div>
+  </div>
+  <p class="note">На этапе «Ритм» клавиши не подсвечиваются вообще: высота там не важна.</p>
+</section>
+
+<!-- ======================= 3 ======================= -->
+<section id="s3">
+  <h2>Открыл и занимаешься</h2>
+  <p class="problem">Главная без выбора «10 / 20 / 40 минут»: одна большая кнопка «продолжить», а после упражнения сразу ясно, что дальше.</p>
+  <div class="frames">
+    <div class="fwrap">
+      <div class="flabel"><span class="vname">1</span><span class="vdesc">Главная: один жёлтый блок-кнопка, ниже тихий список.</span></div>
+      <div class="frame">
+        <button class="hotblock" type="button">
+          <div class="cap">Блюз · шаг 3 из 9</div>
+          <div class="huge" id="fit">Продолжить</div>
+          <div class="ex">Фраза-ответ № 1</div>
+          <div class="stop">Остановился на этапе «Ноты»</div>
+        </button>
+        <div class="listsec">
+          <div class="cap">Дальше по пути</div>
+          <div class="row"><div class="n">1</div><div><div class="tag">повтор</div><div class="t">Левая: две клавиши на такт</div><div class="d">Левая: мизинец на «раз», большой палец на «три».</div></div></div>
+          <div class="row"><div class="n">2</div><div><div class="t">Шаффл левой рукой</div><div class="d">Левая играет шаффл под барабаны.</div></div></div>
+          <div class="row"><div class="n">3</div><div><div class="t">Фраза-ответ № 2</div><div class="d">Вторая фраза-ответ на ту же прогрессию.</div></div></div>
+        </div>
+        <div class="tabs"><span class="on">Путь</span><span>Играть</span><span>Справочник</span></div>
+      </div>
+    </div>
+    <div class="fwrap">
+      <div class="flabel"><span class="vname">2а</span><span class="vdesc">После упражнения: засчитано.</span></div>
+      <div class="frame">
+        <div class="res">
+          <div class="cap">Фраза-ответ № 1</div>
+          <div class="cap ok" style="margin-top:22px">Засчитано</div>
+          <div class="line">Чисто 3 раза подряд</div>
+          <button class="hotblock btnblock prim" type="button" style="margin-top:28px"><div class="huge">Дальше: Шаффл левой рукой</div></button>
+          <button class="sec" type="button">Ещё раз</button>
+        </div>
+        <a class="ter" href="#s3" onclick="return false">На главную</a>
+      </div>
+    </div>
+    <div class="fwrap">
+      <div class="flabel"><span class="vname">2б</span><span class="vdesc">После упражнения: не засчитано.</span></div>
+      <div class="frame">
+        <div class="res">
+          <div class="cap">Фраза-ответ № 1</div>
+          <div class="cap meh" style="margin-top:22px">Пока не засчитано</div>
+          <div class="line">2 из 3 чисто. Сбой в такте 2</div>
+          <button class="hotblock btnblock prim" type="button" style="margin-top:28px"><div class="huge">Ещё раз</div></button>
+          <button class="sec" type="button">Дальше: Шаффл левой рукой</button>
+        </div>
+        <a class="ter" href="#s3" onclick="return false">На главную</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  /* ---------- one keyboard renderer: C4..B5, 14 white keys ---------- */
+  var WH = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83];
+  var BLK_AFTER = { 0: 1, 2: 1, 5: 1, 7: 1, 9: 1 }; // pc of a white key that has a black one on its right
+  var LN = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+  function xFrac(m) { // centre of a key, 0..1 of the keyboard width
+    var i = WH.indexOf(m);
+    if (i >= 0) return (i + 0.5) / 14;
+    return (WH.indexOf(m - 1) + 1) / 14;
+  }
+  function Kb(host) {
+    var kb = host.querySelector('.kb'), keys = {};
+    WH.forEach(function (m, i) {
+      var w = document.createElement('div'); w.className = 'key white'; w.dataset.m = m;
+      w.innerHTML = '<span class="badge"></span><span class="lbl">' + LN[i % 7] + (i % 7 === 0 ? (i < 7 ? 4 : 5) : '') + '</span>';
+      kb.appendChild(w); keys[m] = w;
+      if (BLK_AFTER[m % 12] && i < 13) {
+        var b = document.createElement('div'); b.className = 'key black'; b.dataset.m = m + 1;
+        b.style.width = (0.62 / 14 * 100) + '%'; b.style.left = ((i + 1) / 14 * 100 - 0.62 / 14 * 50) + '%';
+        b.innerHTML = '<span class="badge"></span>';
+        kb.appendChild(b); keys[m + 1] = b;
+      }
+    });
+    return { set: function (map) {
+      Object.keys(keys).forEach(function (m) {
+        var el = keys[m], s = map[m], base = el.classList.contains('white') ? 'key white' : 'key black';
+        el.className = base + (s ? ' ' + s.s : '');
+        el.querySelector('.badge').textContent = s && s.f && s.s !== 'bar' ? s.f : '';
+      });
+    } };
+  }
+  function build(id) { return Kb(document.querySelector('[data-kb="' + id + '"]')); }
+
+  /* ---------- section 1 ---------- */
+  var ex1 = { 63: { s: 'now', f: 2 }, 64: { s: 'now', f: 3 }, 65: { s: 'now', f: 3 }, 67: { s: 'now', f: 4 } };
+  document.querySelectorAll('[data-kb="s1"]').forEach(function (h) { Kb(h).set(ex1); });
+
+  /* ---------- section 2: lick l1 in C (content/licks/l1.json, lickNotes over C7) ---------- */
+  var N = [[63, 2], [64, 3], [67, 4], [70, 5], [67, 4], [65, 3], [63, 2], [60, 1]];
+  var NAME = { 60: 'C', 63: 'E♭', 64: 'E', 65: 'F', 67: 'G', 70: 'B♭' };
+  var fing = {}; N.forEach(function (n) { fing[n[0]] = n[1]; });
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function Runner(step, n, ms, loop) {
+    var t = null, i = 0;
+    function stop() { if (t) { clearInterval(t); t = null; } }
+    return {
+      stop: stop,
+      start: function () {
+        stop(); i = 0; step(0);
+        t = setInterval(function () {
+          i++;
+          if (i >= n) { if (loop) { i = 0; } else { stop(); return; } }
+          step(i);
+        }, ms);
+      }
+    };
+  }
+
+  // current
+  var kNow = build('s2now'), all = {};
+  N.forEach(function (n) { all[n[0]] = { s: 'now', f: n[1] }; });
+  kNow.set(all);
+
+  // A: running highlight
+  var kA = build('s2a'), capA = document.getElementById('capA');
+  function stateAt(k, withBars) {
+    var m = {};
+    if (withBars) N.forEach(function (n) { m[n[0]] = { s: 'bar' }; });
+    if (k + 1 < N.length) m[N[k + 1][0]] = { s: 'nx', f: N[k + 1][1] };
+    m[N[k][0]] = { s: 'now', f: N[k][1] };
+    return m;
+  }
+  function stepA(k) { kA.set(stateAt(k, true)); capA.textContent = 'шаг ' + (k + 1) + ' из 8 · ' + NAME[N[k][0]]; }
+  var runA = Runner(stepA, 8, 500, !reduce);
+  document.getElementById('pA').addEventListener('click', function () { runA.start(); });
+  if (reduce) stepA(0); else runA.start();
+
+  // B: trail strip
+  var kB = build('s2b'), strip = document.getElementById('strip'), poly = document.getElementById('poly');
+  var tint = {}; N.forEach(function (n) { tint[n[0]] = { s: 'nx', f: n[1] }; }); kB.set(tint);
+  var keysB = Object.keys(fing).map(Number).sort(function (a, b) { return xFrac(a) - xFrac(b); });
+  var sqs = {}, lvl = {};
+  keysB.forEach(function (m, i) {
+    lvl[m] = i % 2;
+    var s = document.createElement('span'); s.className = 'sq';
+    s.style.left = (xFrac(m) * 100) + '%'; s.style.top = (lvl[m] * 18) + 'px';
+    strip.appendChild(s); sqs[m] = s;
+  });
+  function drawStrip(k) { // show steps 1..k
+    var pts = [], lab = {};
+    for (var i = 0; i < k; i++) {
+      var m = N[i][0]; (lab[m] = lab[m] || []).push(i + 1);
+      pts.push((xFrac(m) * 600).toFixed(1) + ',' + (lvl[m] * 18 + 8));
+    }
+    poly.setAttribute('points', pts.join(' '));
+    keysB.forEach(function (m) {
+      var s = sqs[m], l = lab[m];
+      s.style.display = l ? 'flex' : 'none';
+      if (l) { s.textContent = l.join('·'); s.classList.toggle('first', l[0] === 1); }
+    });
+  }
+  drawStrip(8);
+  var runB = Runner(function (i) { drawStrip(i + 1); }, 8, 500, false);
+  document.getElementById('pB').addEventListener('click', function () { runB.start(); });
+
+  // C: ribbon
+  var kC = build('s2c'), capC = document.getElementById('capC'), rib = document.getElementById('ribbon'), chips = [];
+  N.forEach(function (n, i) {
+    if (i) { var a = document.createElement('span'); a.className = 'arr'; a.textContent = '→'; a.setAttribute('aria-hidden', 'true'); rib.appendChild(a); }
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+    b.innerHTML = (i + 1) + ' ' + NAME[n[0]] + ' <small>п.' + n[1] + '</small>';
+    b.addEventListener('click', function () { runC.stop(); stepC(i); });
+    rib.appendChild(b); chips.push(b);
+  });
+  function stepC(k) {
+    kC.set(stateAt(k, false));
+    chips.forEach(function (c, i) { c.classList.toggle('cur', i === k); });
+    capC.textContent = 'шаг ' + (k + 1) + ' из 8 · ' + NAME[N[k][0]];
+  }
+  var runC = Runner(stepC, 8, 500, false);
+  document.getElementById('pC').addEventListener('click', function () { runC.start(); });
+  stepC(0);
+
+  /* fit «Продолжить» to the block width (the real face is narrower than the fallback, so measure instead of guessing) */
+  var fit = document.getElementById('fit');
+  function fitHuge() {
+    var box = fit.parentNode, avail = box.clientWidth - 40, lo = 40, hi = 150;
+    fit.style.display = 'inline-block'; fit.style.whiteSpace = 'nowrap';
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; fit.style.fontSize = mid + 'px'; if (fit.offsetWidth <= avail) lo = mid; else hi = mid; }
+    fit.style.fontSize = lo + 'px';
+  }
+  fitHuge(); window.addEventListener('resize', fitHuge);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHuge);
+})();
+</script>
+</body>
+</html>
