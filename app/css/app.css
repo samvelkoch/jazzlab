@@ -902,6 +902,21 @@ svg.rnote { width: 100%; height: auto; max-height: 104px; display: block; }
 .lqlines:empty { display: none; }
 .lqnotes { display: flex; flex-direction: column; gap: 14px; }
 .lqseqrow { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+/* the notes stage's chips: a step each (in step with the ribbon under the keys), the current one filled, «сейчас» */
+.lqseq { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; min-width: 0; }
+.lqnote { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.lqnote b { width: 52px; height: 52px; border: 2px solid var(--hair); background: transparent; color: var(--muted); font: 800 26px var(--display); display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.lqnote.blk b { border-color: var(--fg); }
+.lqnote small { font-size: 12px; font-weight: 700; color: var(--muted); min-height: 1.2em; }
+.lqnote:hover b { border-color: var(--fg); color: var(--fg); }
+.lqnote.done b { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); } .lqnote.done small { color: var(--ok); }
+.lqnote.cur b { width: 66px; height: 66px; background: var(--rh); border-color: var(--rh); color: var(--on); font-size: 34px; }
+.lqnote.cur small { color: var(--rh); }
+.lqnote.bad b { background: var(--bad); border-color: var(--bad); color: var(--on); } .lqnote.bad small { color: var(--bad); }
+.lqnote.ok b { background: var(--ok); border-color: var(--ok); color: var(--on); } .lqnote.ok small { color: var(--ok); }
+.lickscreen .lqnote.named b { width: auto; min-width: 52px; padding: 0 8px; font-size: 20px; white-space: nowrap; } /* note names on: «E♭²» */
+.lickscreen .lqnote.named.cur b { min-width: 66px; font-size: 26px; }
+.lickscreen .lqnote.named sup { font-size: .55em; margin-left: 2px; opacity: .8; }
 .lickscreen .lqchip b.named { width: auto; min-width: 42px; max-width: 100%; padding: 0 1px; font-size: 13px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; }
 .lickscreen .lqchip b.named sup { display: none; } /* the chip is narrow: the name only, the finger is in the lines */
 .lickscreen .lickroll.named .rinner { left: 10%; } /* room for «E♭ 3» in the row labels */
@@ -945,6 +960,8 @@ svg.rnote { width: 100%; height: auto; max-height: 104px; display: block; }
   .lqchip b { width: 34px; height: 34px; font-size: 15px; }
   .lqchip small { display: none; }
   .lickscreen .lqchip b.named { min-width: 34px; font-size: 11px; }
+  .lqnote b { width: 40px; height: 40px; font-size: 18px; } .lqnote.cur b { width: 50px; height: 50px; }
+  .lickscreen .lqnote.named b { min-width: 40px; padding: 0 5px; font-size: 15px; } .lickscreen .lqnote.named.cur b { min-width: 50px; font-size: 19px; }
 }
 .lickscreen .kb { height: clamp(90px, 16dvh, 150px); }
 /* melody: phrase chips carry their clean count */

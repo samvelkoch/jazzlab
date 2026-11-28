@@ -149,7 +149,7 @@ const DICT = {
     lqRes_ok: '✓', lqRes_bitEarly: '✓ чуть рано', lqRes_bitLate: '✓ чуть поздно', lqRes_early: 'рано', lqRes_late: 'поздно', lqRes_wrong: 'не та', lqRes_miss: 'пропуск',
     lqNeed: 'нужна {c}, на {n} {d}', lqNeedN: 'нужна {name}: {c}, на {n} {d}', lqBlackW: 'чёрная', lqWhiteW: 'белая', lqBlack: 'чёрная клавиша', lqWhite: 'белая клавиша', lqKeys: 'клавишу|клавиши|клавиш', lqLeft: 'левее', lqRight: 'правее',
     lqWrongKey: 'Не та клавиша', lqWrongSub: 'Нажатая отмечена красным. Начинать заново не надо: продолжай с этой ноты.',
-    lqListen: 'Послушать фразу', lqRestart: 'С начала фразы',
+    lqNow: 'сейчас', lqListen: 'Послушать фразу', lqRestart: 'С начала фразы',
     lqRunClean: 'Без ошибки!', lqRunSlip: 'Фраза пройдена, но с промахом.', lqRunSlipSub: 'Ещё раз: нужно 3 раза подряд без ошибки.',
     lqRunPart: 'Фраза доиграна не с начала.', lqRunPartSub: 'В зачёт идут прогоны с первой ноты, следующий начинается с неё.',
     // the step ribbon under the keys (lick, question and answer)
@@ -487,7 +487,7 @@ const DICT = {
     lqRes_ok: '✓', lqRes_bitEarly: '✓ a bit early', lqRes_bitLate: '✓ a bit late', lqRes_early: 'early', lqRes_late: 'late', lqRes_wrong: 'wrong', lqRes_miss: 'missed',
     lqNeed: 'you need the {c} one, {n} {d}', lqNeedN: 'you need {name}: the {c} one, {n} {d}', lqBlackW: 'black', lqWhiteW: 'white', lqBlack: 'black key', lqWhite: 'white key', lqKeys: 'key|keys', lqLeft: 'to the left', lqRight: 'to the right',
     lqWrongKey: 'Wrong key', lqWrongSub: 'The one you pressed is marked red. No need to start over: carry on from this note.',
-    lqListen: 'Listen to the phrase', lqRestart: 'From the start',
+    lqNow: 'now', lqListen: 'Listen to the phrase', lqRestart: 'From the start',
     lqRunClean: 'No slips!', lqRunSlip: 'Phrase done, with a slip.', lqRunSlipSub: 'Once more: 3 runs in a row with no slip.',
     lqRunPart: 'Phrase finished, not from the start.', lqRunPartSub: 'Only runs from the first note count; the next one starts there.',
     ribbonAria: 'The order of the phrase', ribbonStep: 'Step {i}', fingerAbbr: 'f.', fingerW: 'finger', showPhrase: 'Show', showPhraseTitle: 'Play the phrase slowly and show its notes in order',
