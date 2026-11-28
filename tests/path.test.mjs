@@ -63,10 +63,10 @@ assert.equal(stepLocked(steps, 2, all), false);
 // settings.unlocked: per track, added without changing the input or the other settings
 assert.deepEqual(unlockedOf({}, 'blues'), []);
 assert.deepEqual(unlockedOf({ unlocked: { blues: 'bad' } }, 'blues'), []);
-const s0 = { budget: 10, unlocked: { bossa: ['s2'] } };
+const s0 = { names: 'ru', unlocked: { bossa: ['s2'] } };
 const s1 = withUnlocked(s0, 'blues', 's3');
-assert.deepEqual(s1, { budget: 10, unlocked: { bossa: ['s2'], blues: ['s3'] } });
-assert.deepEqual(s0, { budget: 10, unlocked: { bossa: ['s2'] } }, 'input unchanged');
+assert.deepEqual(s1, { names: 'ru', unlocked: { bossa: ['s2'], blues: ['s3'] } });
+assert.deepEqual(s0, { names: 'ru', unlocked: { bossa: ['s2'] } }, 'input unchanged');
 assert.deepEqual(withUnlocked(s1, 'blues', 's3'), s1, 'adding twice keeps one');
 assert.deepEqual(withUnlocked(undefined, 'std', 's2'), { unlocked: { std: ['s2'] } });
 
@@ -116,10 +116,10 @@ assert.equal(chapterOpen({ track: 'x', step: 5 }, steps, doneOf('a', 'b', 'c', '
 // settings.unlockedChapters and settings.chapter
 assert.deepEqual(unlockedChaptersOf({}), []);
 assert.deepEqual(unlockedChaptersOf({ unlockedChapters: 'bossa' }), []);
-const c0 = { budget: 20, chapter: 'blues' };
+const c0 = { names: 'en', chapter: 'blues' };
 const c1 = withUnlockedChapter(c0, 'bossa');
-assert.deepEqual(c1, { budget: 20, chapter: 'blues', unlockedChapters: ['bossa'] });
-assert.deepEqual(c0, { budget: 20, chapter: 'blues' }, 'input unchanged');
+assert.deepEqual(c1, { names: 'en', chapter: 'blues', unlockedChapters: ['bossa'] });
+assert.deepEqual(c0, { names: 'en', chapter: 'blues' }, 'input unchanged');
 assert.deepEqual(withUnlockedChapter(c1, 'bossa'), c1, 'adding twice keeps one');
 assert.equal(homeChapter({}, chaps), 'blues');
 assert.equal(homeChapter({ chapter: 'bossa' }, chaps), 'bossa');

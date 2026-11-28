@@ -4,7 +4,7 @@
 // recorded as { t, d, m, v } (seconds from the first beat of chorus 1). After the run: a summary (notes, choruses,
 // rhythm accuracy against the eighth-note grid), playback over the drums, a MIDI download. No pass, no review:
 // a performance is a result, not an exercise. The last 10 recordings live in store 'recordings'.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { store, updateEx, markActive, idle } from '../store.js';
@@ -46,7 +46,7 @@ export function renderPerform(root, { track, itemId, item, form, pattern, licks,
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('perfUpper')}`), h('span.title', null, L(item.title || form.title))),
-    h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const fbEl = h('span.fb', { 'aria-live': 'polite' });
   const chorusEl = h('span.barno');
   const cells = bars.map((c, k) => h('div.fcell', { 'data-bar': k }, h('span.fno', null, String(k + 1)), h('b.fchord', null, c),
@@ -247,6 +247,8 @@ export function renderPerform(root, { track, itemId, item, form, pattern, licks,
     store.set('recordings', [rec, ...all.filter((r) => r.kind !== 'solo')].slice(0, MAX_RECS).concat(all.filter((r) => r.kind === 'solo')));
     updateEx(itemId, (p) => ({ ...p, runs: (p.runs || 0) + 1, bestPct: Math.max(p.bestPct || 0, acc.pct) }));
     current = rec; paintSummary(); paintList(); fb(t('perfSaved'));
+    // the end panel (ui.js): a recorded run is the performance's pass (it never fails); the run is over, nothing is covered
+    endPanelFor(itemId, { passed: true, resultHtml: `${t('perfSaved')} · ${t('result')}: <b>${acc.pct}%</b> ${t('evenPct')}`, title: L(item.title), onAgain: () => primary.focus() });
   }
 
   // ---------- summary, list, download ----------

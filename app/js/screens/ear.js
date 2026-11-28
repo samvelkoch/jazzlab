@@ -5,7 +5,7 @@
 // no longer be on are struck out, and the learner hears their note and then the target to compare. After the answer
 // the note is shown on a staff; the next round comes after a visible countdown (with Pause), or, after a reveal,
 // when the learner taps Next.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { markTerms } from '../glossary.js';
 import { store, exProgress, updateEx, markActive, idle, scheduleReview, reviews } from '../store.js';
@@ -33,7 +33,7 @@ export function renderEar(root, { track, itemId, item, back }) {
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('earUpper')}`), h('span.title', null, L(item.title))),
-    h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const prog = h('span.erround'), dots = earDots(N);
   const steps = [1, 2, 3].map((i) => h('span', null, `${i} · ${t('ezStep' + i)}`));
   const cardEl = h('div.dcard'), card = earCard(cardEl);
@@ -175,8 +175,12 @@ export function renderEar(root, { track, itemId, item, back }) {
       stat(`${Math.round(acc * 100)}%`, t('dAccuracy'), pass),
       stat(`${okN}/${N}`, t('earFirstTry'), true),
       stat(`${missN}`, t('earMisses'), missN === 0));
+    const passedBefore = !!exProgress(itemId).stages.done;
     updateEx(itemId, (p) => ({ ...p, stages: { ...p.stages, ...(pass ? { done: true } : {}) }, best: Math.max(typeof p.best === 'number' ? p.best : 0, acc), lastAcc: acc }));
     if (pass) scheduleReview(itemId, true); else if (wasDue) scheduleReview(itemId, false);
+    // the end panel (ui.js): a finished round is the judged result; a miss on a passed, not due item is practice
+    if (pass || !passedBefore || wasDue) endPanelFor(itemId, { passed: pass, title: L(item.title), onAgain: () => primary.focus(),
+      resultHtml: `${Math.round(acc * 100)}% · ${okN}/${N} ${t('earFirstTry')}` + (pass ? '' : ` · ${t('earMoreAccurate')}`) });
     kb.mark({}, { reveal: false }); kb.zone({});
     paintPrimary();
   }

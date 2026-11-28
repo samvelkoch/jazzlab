@@ -10,7 +10,7 @@
 // Note names follow settings.names ('off' = none): the keyboard labels, the result chips and a wrong key («нужна ми♭: …»).
 // Item: { kind: "qa", lick: your phrase, licks: [the piano's phrases (other role) + more for the ear stage], form, pattern,
 //         you?: 'question'|'answer', stages?: [...] }
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode, nameInText } from '../music/names.js';
 import { store, updateEx, exProgress, markActive, idle, scheduleReview } from '../store.js';
@@ -68,7 +68,7 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('qaKicker')}`), h('span.title', null, item.title)),
-    h('div.grow'), stages, h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), stages, h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const title = h('h2'), sub = h('p.lqsub');
   const dotsLabel = h('span'), dots = h('div.lqdots', { role: 'img' }, dotsLabel);
 
@@ -373,6 +373,15 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
     screen.classList.remove('playing');
     if (was) { audio.hush(); silence(); }
     paintPairs(-1); idle(); paintPrimary(); paintView();
+    showPassed();
+  }
+  // the end panel (ui.js): the conversation only ever passes (stage «Свой ответ» passes the item); it shows when the
+  // run stops, never over the keys while the form plays
+  let passedRun = null;
+  function showPassed() {
+    if (!passedRun || st.playing) return;
+    const html = passedRun; passedRun = null;
+    endPanelFor(itemId, { passed: true, resultHtml: html, title: item.title, onAgain: () => primary.focus() });
   }
   function onPrimary() {
     if (st.stage === 'ear') {
@@ -448,6 +457,7 @@ export function renderQA(root, { track, itemId, item, answer, licks, form, patte
         if (st[sid] >= NEED[sid] && !prog()[sid]) {
           pass(sid); paintStages();
           if (sid === 'own') scheduleReview(itemId, true);
+          if (sid === 'own') passedRun = `${head} ${T('qaPassed_own')}`;
           head += ' ' + T(sid === 'own' ? 'qaPassed_own' : 'qaPassed_vary');
         }
       }

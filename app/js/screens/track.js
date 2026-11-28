@@ -1,9 +1,9 @@
-// Track screen (the home screen) «Путь»: a yellow poster (where you are on the path + today's lesson with one button)
-// and, beside it, three tabs: the path cut into steps, every exercise by section, progress panels. The path tab lists
+// Track screen (the home screen) «Путь»: a poster (one yellow «Продолжить» block over the endless queue of next.js,
+// «Дальше по пути», where you are on the path) and, beside it, three tabs: the path cut into steps, every exercise by section, progress panels. The path tab lists
 // the course's chapters (blues → bossa → standards) as rows around the shown chapter's steps.
 import { h, ICON, themeButton, langSwitch, midiChip, navTabs } from '../ui.js';
 import { diagFmt } from './diag.js';
-import { freshItems, learningOrder, budgetLimits, BUDGETS, DEFAULT_BUDGET } from '../queue.js';
+import { homePlan } from '../next.js';
 import { stepsOf, stepProgress, stepDone, stepLocked, currentStepIndex, pathComplete, pathProgress, concertOf, unlockedOf, withUnlocked, firstSentence,
   chaptersOf, chapterOpen, unlockedChaptersOf, withUnlockedChapter } from '../path.js';
 import { t, L, plural } from '../i18n.js';
@@ -13,10 +13,9 @@ import * as audio from '../music/audio.js';
 import { toMidi } from '../music/notes.js';
 import { miniSvg } from '../music/minikb.js';
 import { historyPanel, dataPanel, todayLine } from './history.js';
-import { store, progress, itemDone, practiceSeconds, reviews, dueReviews, longTerm, session, startSession, endSession, sessionNext } from '../store.js';
+import { store, progress, exProgress, itemDone, practiceSeconds, reviews, dueReviews, longTerm, noteContinue } from '../store.js';
 
 const fmtTime = (sec) => { const m = Math.round(sec / 60); return m < 60 ? `${m} ${t('min')}` : `${Math.floor(m / 60)}${t('h')} ${m % 60}${t('min')}`; };
-const budgetOf = () => { const b = store.get('settings', {}).budget; return BUDGETS[b] ? b : DEFAULT_BUDGET; };
 const fill = (s, v) => Object.entries(v).reduce((a, [k, x]) => a.split(`{${k}}`).join(String(x)), s);
 const p2 = (n) => String(n).padStart(2, '0');
 // the chosen right-column tab, per browser session
@@ -41,18 +40,31 @@ export function diagDue(item, now = new Date()) {
   return (now - new Date(last.date)) / 86400000 >= ((item && item.every) || 30);
 }
 
-/** Today's queue: a check-up when due, reviews due (oldest first), then the next unfinished items in learning order
- *  (the track's `path`, else its sections). `limits` = { reviews, fresh } from the session budget (default 20 min).
- *  A performance is offered only once everything before it in the path is done (see freshItems). */
-export function todayQueue(model, limits = budgetLimits(DEFAULT_BUDGET)) {
-  const prog = progress();
-  const order = learningOrder(model.track);
-  const diag = model.track.sections.flatMap((s) => s.items).filter((id) => model.items[id].kind === 'diag' && diagDue(model.items[id])).slice(0, 1);
-  const due = dueReviews().filter((id) => model.items[id]).slice(0, limits.reviews);
-  const done = (id) => itemDone(model.items[id], prog[id]);
-  // at most one melody and one form-with-melody (the earliest in order): a track of many tunes must not stack them in one session
-  const fresh = freshItems(order, model.items, (id) => done(id) || due.includes(id), limits.fresh, done);
-  return { diag, due, fresh, ids: [...diag, ...due, ...fresh] };
+/** The stage where the learner stopped on an item, as its label, or '' (no stages, or not started). Each kind keeps
+ *  its stage its own way: the screen's last chosen stage (lickStage / melStage / qaStage / formStage:<id>), else the
+ *  first stage not passed; a written exercise or a pattern keeps its passed stages under the exercise id. */
+export function stageLabel(item, prog) {
+  if (!item) return '';
+  const p = prog[item.id] || null;
+  const saved = (key, list, label) => {
+    const v = store.get(key + item.id, null);
+    if (list.includes(v)) return t(label + v);
+    if (!p || !p.stages) return '';
+    const s = list.find((x) => !p.stages[x]);
+    return s && list.some((x) => p.stages[x]) ? t(label + s) : '';
+  };
+  if (item.kind === 'lick') return saved('lickStage:', ['rhythm', 'notes', 'echo'], 'lq_');
+  if (item.kind === 'melody') return saved('melStage:', ['echo', 'fingers', 'memory'], 'lk_');
+  if (item.kind === 'qa') return saved('qaStage:', ['ear', 'answer', 'vary', 'own'], 'qa_');
+  if (item.kind === 'form') return saved('formStage:', ['notes', 'tempo'], 'fvSt_');
+  if (item.kind === 'exercise' || item.kind === 'pattern') {
+    const e = item.kind === 'exercise' ? exProgress(item.ex) : exProgress(item.id);
+    const list = item.kind === 'pattern' ? ['rhythm', 'notes', 'tempo', 'memory'] : ['notes', 'tempo', 'memory'];
+    if (!list.some((x) => e.stages[x])) return '';
+    const s = list.find((x) => !e.stages[x]);
+    return s ? t('st' + s.charAt(0).toUpperCase() + s.slice(1)) : '';
+  }
+  return '';
 }
 
 export async function renderTrack(root, { model, index, rerender }) {
@@ -62,19 +74,16 @@ export async function renderTrack(root, { model, index, rerender }) {
   // a melody item's phrases with 3+ clean echo repeats: [learned, total]
   const melPhrases = (id) => { const m = melodies[items[id].melody], echo = (prog[id] && prog[id].echo) || {}; const n = m ? m.phrases.length : 0; return [m ? m.phrases.filter((_, i) => (echo[i] || 0) >= 3).length : 0, n]; };
   const done = (id) => !!items[id] && itemDone(items[id], prog[id]); // a pattern needs «by heart» (see store.js)
-  const budget = budgetOf();
-  const q = todayQueue(model, budgetLimits(budget));
+  // the endless queue (next.js): what «Продолжить» opens and «Дальше по пути»; reviews due in this track
+  const plan = await homePlan(track.id).catch(() => ({ target: null, list: [], scope: null }));
+  const target = plan.target;
+  const dueHere = dueReviews().filter((id) => items[id]);
+  const diagDueIds = track.sections.flatMap((s) => s.items).filter((id) => items[id].kind === 'diag' && diagDue(items[id])).slice(0, 1);
   const order = track.sections.flatMap((s) => s.items);
   const doneCount = order.filter(done).length;
   const longCount = order.filter((id) => longTerm(rev[id])).length;
   const diagList = store.get('diag', []), lastDiag = diagList[0] || null;
   const diagId = order.find((id) => items[id].kind === 'diag');
-  let cur = session(track.id);
-  // a session whose items are all passed (and none due again) is over
-  const dueSet = new Set(dueReviews());
-  if (cur && cur.ids.every((id) => !items[id] || (done(id) && !dueSet.has(id) && !q.diag.includes(id)))) { endSession(track.id); cur = null; }
-  const curNext = cur ? sessionNext(null, track.id) : null;
-  const running = !!(cur && curNext && items[curNext.id]);
 
   // ---- the path: steps, the current one, the soft locks ----
   const steps = stepsOf(track).map((s) => ({ ...s, items: s.items.filter((id) => items[id]) }));
@@ -84,14 +93,14 @@ export async function renderTrack(root, { model, index, rerender }) {
   const settings = store.get('settings', {});
   const unlocked = new Set(unlockedOf(settings, track.id));
   const stepTitle = (s) => L(s.title) || L(track.title);
-  // the one item the primary button opens; the yellow «сейчас» row is that item when the path shows it open
-  // (the current step or one opened ahead), else the first new item of today (a review in a finished step or the
-  // check-up are not drawn on the path's open steps)
-  const nextId = running ? curNext.id : q.ids[0] || null;
+  // the one item the primary block opens; the yellow «сейчас» row is that item when the path shows it open
+  // (the current step or one opened ahead), else the first new item of the queue shown open (a review in a finished
+  // step is not drawn on the path's open steps)
+  const nextId = target ? target.id : null;
   const stepOfId = {}; steps.forEach((s, k) => s.items.forEach((id) => { stepOfId[id] = k; }));
   const openByDefault = (k) => k === curK || (k > curK && unlocked.has(steps[k].id));
   const shownOpen = (id) => id in stepOfId && openByDefault(stepOfId[id]);
-  const nowId = nextId && shownOpen(nextId) ? nextId : q.fresh.find(shownOpen) || null;
+  const nowId = nextId && shownOpen(nextId) ? nextId : (plan.list.find((e) => !e.review && shownOpen(e.id)) || {}).id || null;
 
   const header = h('header.top', null,
     h('div.brand', { role: 'img', 'aria-label': 'Jazzlab' }, h('span.brandname', { 'aria-hidden': 'true' }, 'jazz', h('span.key'), 'lab')),
@@ -119,8 +128,8 @@ export async function renderTrack(root, { model, index, rerender }) {
 
   // ---- item state (one word) and the details line of the old cards ----
   const status = (id) => {
-    if (id === nowId || q.diag.includes(id)) return 'now'; // a due check-up is only listed in «Все упражнения»
-    if (q.due.includes(id)) return 'review';
+    if (id === nowId || diagDueIds.includes(id)) return 'now'; // a due check-up is only listed in «Все упражнения»
+    if (dueHere.includes(id)) return 'review';
     if (done(id)) return 'done';
     return prog[id] || (items[id].kind === 'exercise' && prog[items[id].ex]) ? 'meh' : 'none';
   };
@@ -150,7 +159,7 @@ export async function renderTrack(root, { model, index, rerender }) {
     const line = it.does || firstSentence(it.about);
     const rest = it.does ? it.about : it.about.slice(firstSentence(it.about).length).trim();
     const r = rev[id];
-    const metaLine = [meta(id), r && !q.due.includes(id) && r.due ? `${t('nextReview')} ${new Date(r.due).toLocaleDateString()}` : ''].filter(Boolean).join(' · ');
+    const metaLine = [meta(id), r && !dueHere.includes(id) && r.due ? `${t('nextReview')} ${new Date(r.due).toLocaleDateString()}` : ''].filter(Boolean).join(' · ');
     const art = wikiOf(it);
     const word = stateWord(id, s);
     const link = h('a.plink', { href: it.href },
@@ -334,25 +343,40 @@ export async function renderTrack(root, { model, index, rerender }) {
   } }, ...tabBtns);
   showTab();
 
-  // ---- the poster: where you are, today's lesson, the one button ----
+  // ---- the poster: the one primary block, «Дальше по пути», where you are on the path ----
   const st = steps[curK];
   const segs = h('div.psegs', { 'aria-hidden': 'true', style: `--n: ${steps.length}` }, ...steps.map((s, k) => {
     const pr = stepProgress(s, done);
     const f = stepDone(s, done) ? 100 : k === curK ? Math.round((pr.done / Math.max(1, pr.total)) * 100) : 0;
     return h('i', { style: `--fill: ${f}%` });
   }));
-  // the session budget: 10 / 20 / 40 minutes sets how many reviews and new items the list takes (a running session keeps its queue)
-  const budgetSeg = h('div.seg.budget', { role: 'group', 'aria-label': t('budgetW') },
-    ...Object.keys(BUDGETS).map((b) => h('button', { type: 'button', 'aria-pressed': String(+b === budget), onclick: () => {
-      if (+b === budget) return;
-      store.set('settings', { ...store.get('settings', {}), budget: +b }); rerender();
-    } }, `${b} ${t('min')}`)));
-  const fresh = !Object.keys(prog).length && !cur;
-  const startBtn = q.ids.length || running ? h('a.btn.pgo', {
-    href: running ? items[curNext.id].href : items[q.ids[0]].href,
-    onclick: () => { if (!running) startSession(q.ids, track.id); }
-  }, h('span', null, fresh ? t('pStart') : t('pContinue')), h('span', { 'aria-hidden': 'true' }, '→')) : null;
-  const nextLine = nextId && items[nextId] ? fill(t(q.diag.includes(nextId) ? 'pFirstDiag' : q.due.includes(nextId) ? 'pFirstReview' : 'pNext'), { t: items[nextId].title }) : '';
+  // ---- the one primary block: «Продолжить» -> the target (homePlan: warm-up review, the item left unfinished, the head) ----
+  const chapTitle = (cid) => { const c = chapters.find((x) => x.id === cid); return c ? L(c.title) : L(track.title); };
+  const stepCap = (e) => {
+    const k = plan.scope ? plan.scope.chapters.findIndex((c) => c.id === e.chapter) : -1;
+    const raw = k >= 0 ? plan.scope.raws[k] : null;
+    const st2 = raw ? stepsOf(raw) : [];
+    const j = st2.findIndex((x) => x.items.includes(e.id));
+    return j >= 0 && !st2[j].synthetic ? `${chapTitle(e.chapter)} · ${fill(t('pStepOf'), { k: j + 1, n: st2.length })}` : chapTitle(e.chapter);
+  };
+  const reviewWord = (e) => t(e.early ? 'pReviewEarly' : 'reviewW');
+  const fresh = !Object.keys(prog).length;
+  const stop = target ? (target.review ? reviewWord(target) : (() => { const l = stageLabel(target.item, prog); return l ? fill(t('pStoppedAt'), { s: l }) : ''; })()) : '';
+  const go = target ? h('a.hot.pcont', { href: target.item.href, onclick: () => noteContinue() },
+    h('span.cap', null, stepCap(target)),
+    h('span.pcontword', null, fresh ? t('pStart') : t('pContinue')),
+    h('span.pcontex', null, markTerms(target.item.title, undefined, 'span')),
+    stop ? h('span.pcontstop', null, stop) : null) : null;
+  // «Дальше по пути»: the next 3 of the queue, title and its one line; reviews marked
+  const upList = plan.list.length ? h('section.pup', { 'aria-label': t('pUpNext') },
+    h('div.cap', null, t('pUpNext')),
+    h('ol.puprows', null, ...plan.list.map((e, i) => h('li', null,
+      h('a.puprow', { href: e.item.href },
+        h('span.pupn', { 'aria-hidden': 'true' }, String(i + 1)),
+        h('span.pupbody', null,
+          e.review ? h('span.puptag', null, reviewWord(e)) : null,
+          h('span.puptitle', null, markTerms(e.item.title, undefined, 'span')),
+          e.item.does || e.item.about ? h('span.pupline', null, markTerms(e.item.does || firstSentence(e.item.about), undefined, 'span')) : null)))))) : null;
   // reviews due in the other ready tracks: one line each, filled in when their track files arrive (silent on failure)
   const others = h('div.todayothers', { hidden: true });
   const dueAll = dueReviews();
@@ -363,24 +387,16 @@ export async function renderTrack(root, { model, index, rerender }) {
     if (!lines.length || !others.isConnected) return;
     others.replaceChildren(...lines); others.hidden = false;
   }).catch(() => {});
-  const mixN = (n, label) => h('span', null, h('b', null, String(n)), label);
-  const lesson = h('div.ptoday', null,
-    h('div.row.ptodayhead', null, h('span.cap', null, t('pToday')), h('div.grow'), budgetSeg),
-    h('div.pmix', null, mixN(q.due.length, t('pMixReview')), mixN(q.fresh.length, t('pMixNew')), mixN(budget, plural(budget, 'pMinW'))),
-    startBtn,
-    startBtn && nextLine ? h('p.pnextline', null, nextLine) : null,
-    startBtn ? null : h('p.pnothing', null, t('nothingToday')),
-    startBtn ? null : (() => { const line = todayLine(); return line ? h('p.pnextline', null, line) : null; })(),
-    running ? h('button.ptextbtn', { type: 'button', onclick: () => { endSession(track.id); rerender(); } }, t('endSession')) : null,
-    others);
-  const poster = h('section.hot.pposter', { 'aria-label': t('pToday') },
+  // where you are on the path: the step, its goal, one cell per step
+  const where = h('section.pwhere', { 'aria-label': fill(t('pStepAria'), { k: curK + 1, n: steps.length }) },
     h('div.cap', null, curChap ? `${L(curChap.c.title)} · ${fill(t('pChapterOf'), { k: curChap.c.chapter, n: chapters.length })}` : L(track.title)),
-    h('div.pbig', { 'aria-label': fill(t('pStepAria'), { k: curK + 1, n: steps.length }) }, p2(curK + 1), h('small', null, '/' + p2(steps.length))),
-    h('h1.pstitle', null, stepTitle(st)),
+    h('h2.pstitle', null, h('span.pstepno', null, `${p2(curK + 1)}/${p2(steps.length)}`), ' ', stepTitle(st)),
     st.goal ? h('p.pgoalbig', null, markTerms(L(st.goal))) : null,
     segs,
-    h('div.cap', null, fill(t('pDoneOf'), { x: total.done, y: total.total }) + (complete ? ' · ' + t('pAllDone') : '')),
-    lesson);
+    h('div.cap', null, fill(t('pDoneOf'), { x: total.done, y: total.total }) + (complete ? ' · ' + t('pAllDone') : '')));
+  const poster = h('section.pposter', { 'aria-label': t('pToday') },
+    go || h('div.pnothingbox', null, h('p.pnothing', null, t('nothingToday')), (() => { const line = todayLine(); return line ? h('p.pnextline', null, line) : null; })()),
+    upList, others, where);
 
   root.replaceChildren(header,
     h('main.home', null, poster,

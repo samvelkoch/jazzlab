@@ -4,7 +4,7 @@
 // #/t/<track>/<item>/fingers/all: its «by heart» passes the melody item and puts it on review).
 // Echo is passed with 3 clean repeats of every phrase. Scoring is the lick echo's: onsets in the timing window,
 // the same MIDI notes in the same order. Pickups are ignored: a phrase is exactly its bars.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
 import { t, L, plural } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -64,7 +64,7 @@ export function renderMelody(root, { track, itemId, item, melody, pattern, form,
       h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('melUpper')}`),
       h('span.title', null, item.title || L(melody.title))),
     h('div.grow'), stages, h('div.grow'),
-    sessionChip(itemId), midiChip(), themeButton());
+    nextLink(itemId), midiChip(), themeButton());
 
   const phraseSeg = h('div.seg.lickchords', { role: 'group', 'aria-label': t('mlPhrase') });
   const title = h('h2'), sub = h('span.sub');

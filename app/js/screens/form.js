@@ -26,7 +26,7 @@
 // Staff (footer switch «Ноты: вкл / выкл», settings.formStaffRh / formStaffLh, on by default for a right-hand part, off for a
 // left-hand pattern alone and comping): the bar that sounds and the next one on a staff, drawn from the same per-bar notes as
 // the strip (music/formview.js staffBars), with your hands only; a phone shows one staff (the right hand when there is one).
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode, nameInText } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -93,7 +93,7 @@ export function renderForm(root, { track, itemId, item, form, pattern, lick, lic
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('formUpper')}`), h('span.title', null, L(item.title || form.title))),
-    h('div.grow'), stages, h('div.grow'), sessionChip(itemId), h('span.chordchip', null, (two ? t('bothHandsChip') + ' · ' : '') + (comp ? L(pattern.title) : mel ? L(mel.title) : kl ? (kl.length > 1 ? t('qaChip') : L(kl[0].title)) : rh ? (pair ? t('qaChip') : L(rhLicks[0].title)) : L(pattern.title))), midiChip(), themeButton());
+    h('div.grow'), stages, h('div.grow'), nextLink(itemId), h('span.chordchip', null, (two ? t('bothHandsChip') + ' · ' : '') + (comp ? L(pattern.title) : mel ? L(mel.title) : kl ? (kl.length > 1 ? t('qaChip') : L(kl[0].title)) : rh ? (pair ? t('qaChip') : L(rhLicks[0].title)) : L(pattern.title))), midiChip(), themeButton());
   const fbEl = h('span.fb', { 'aria-live': 'polite' });
   const chorusEl = h('span.barno'), streakEl = h('div.loops', { 'aria-label': t('cleanChoruses') });
   const cells = bars.map((c, k) => {
@@ -331,8 +331,17 @@ export function renderForm(root, { track, itemId, item, form, pattern, lick, lic
   let exp = [], tally = null; // tally: hits / misses / wrong notes per chorus and per bar of that chorus (music/tally.js)
   const swingOff = () => { const beat = 60 / st.bpm; return st.swing ? beat * 2 / 3 : beat / 2; };
   const tols = () => { const e8 = 60 / st.bpm / 2; return { win: Math.min(Math.max(e8 * 0.45, 0.09), 0.25), tight: Math.min(Math.max(e8 * 0.16, 0.035), 0.075) }; };
+  // the end panel (ui.js): a run in tempo is judged when it stops (never over the playing chorus). Passed: the clean
+  // streak passed the item; not passed: CLEAN_TO_PASS choruses or more without the streak, on an item not yet passed or due
+  let verdict = null, lastChorus = '';
+  function showVerdict() {
+    if (!verdict) return;
+    const v = verdict; verdict = null;
+    endPanelFor(itemId, { passed: v.passed, resultHtml: v.html, title: L(item.title || form.title), onAgain: () => primary.focus() });
+  }
   function play() {
     if (!audio.ensureAudio() || st.playing) return;
+    verdict = null; lastChorus = '';
     st.playing = true; screen.classList.add('playing'); paintPrimary();
     panel.scrollTop = 0; bringLiveUp();
     st.streak = 0; st.choruses = 0; paintStreak();
@@ -406,11 +415,13 @@ export function renderForm(root, { track, itemId, item, form, pattern, lick, lic
     }
     clearInterval(timer); cancelAnimationFrame(raf); queue = [];
     const was = st.playing; st.playing = false; run = null; exp = [];
+    if (was && st.mode === 'play' && !(verdict && verdict.passed) && st.choruses >= CLEAN_TO_PASS && (!exProgress(itemId).stages.done || wasDue)) verdict = { passed: false, html: lastChorus };
     screen.classList.remove('playing');
     if (was) { audio.hush(); silence(); }
     cells.forEach((c) => { c.classList.remove('cur'); c.querySelectorAll('.fbeats i').forEach((i) => i.classList.remove('on')); });
     resetKeys(); showFirst();
     idle(); paintPrimary();
+    showVerdict();
   }
 
   // ---------- scoring ----------
@@ -459,8 +470,9 @@ export function renderForm(root, { track, itemId, item, form, pattern, lick, lic
       updateEx(itemId, (p) => ({ ...p, stages: { ...p.stages, done: true } }));
       scheduleReview(itemId, true); paintStages();
       html += ` · <b>${first ? t('fPassed') : t('fPassedAgain')}</b>`;
+      if (!verdict) verdict = { passed: true, html };
     } else if (!clean && wasDue && st.choruses >= CLEAN_TO_PASS) scheduleReview(itemId, false);
-    fb(html);
+    lastChorus = html; fb(html);
   }
 
   // ---------- stage «Ноты»: the form event by event, no tempo ----------

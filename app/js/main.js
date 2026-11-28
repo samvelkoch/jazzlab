@@ -12,7 +12,7 @@
 //   #/riffs         the book course         #/ex/<id>, #/imp/<step>  its exercises and improvisation
 import { applyTheme, currentTheme } from './theme.js';
 import { t, L } from './i18n.js';
-import { h, ICON, setItemLinks } from './ui.js';
+import { h, ICON, setItemLinks, closeEndPanel } from './ui.js';
 import { loadGlossary, closeTermPop } from './glossary.js';
 import { watchCaps } from './caps.js';
 import { autoConnect } from './music/midi.js';
@@ -24,7 +24,8 @@ import { renderImprov } from './screens/improv.js';
 import { renderTrack, jamFormOf } from './screens/track.js';
 import { renderPlay } from './screens/play.js';
 import { renderCircle } from './screens/circle.js';
-import { store } from './store.js';
+import { store, progress, itemDone, noteOpened } from './store.js';
+import { setCourseSource } from './next.js';
 import { chaptersOf, homeChapter } from './path.js';
 import { renderDrill } from './screens/drill.js';
 import { renderEar } from './screens/ear.js';
@@ -72,9 +73,11 @@ async function chordsData() {
 
 /** Load a track with its melodies, solos, forms, patterns, licks and exercises (items of kind `exercise`, form endings);
  *  resolve every item to { kind, title, about, href, ... }. */
+const raws = {};
+const trackRaw = (id) => (raws[id] = raws[id] || get(`tracks/${id}.json`).catch((e) => { delete raws[id]; throw e; }));
 async function trackModel(id) {
   if (models[id]) return models[id];
-  const track = await get(`tracks/${id}.json`);
+  const track = await trackRaw(id);
   const formIds = new Set(), patIds = new Set(), lickIds = new Set(), melIds = new Set();
   Object.values(track.items).forEach((it) => { if (it.melody) melIds.add(it.melody); });
   const melodies = {};
@@ -110,6 +113,11 @@ async function trackModel(id) {
   return models[id];
 }
 
+// the endless queue (next.js): the chapters in order, their track files and models
+setCourseSource({ chapters: async () => chaptersOf((await content()).index), raw: trackRaw, model: trackModel });
+/** An item screen opens: it becomes the «left unfinished» item unless it is already passed. */
+const opened = (item) => { if (item) noteOpened(item.id, itemDone(item, progress()[item.id])); };
+
 function message(text, err) {
   if (err) console.error(err);
   root.replaceChildren(h('div.msg', null, h('h1', null, text), err ? h('p.muted', null, String(err.message || err)) : null,
@@ -119,6 +127,7 @@ function message(text, err) {
 async function route() {
   if (cleanup) { cleanup(); cleanup = null; }
   closeTermPop();
+  closeEndPanel();
   await loadGlossary(); // the terms every screen marks; a failed load only means no marks
   const hash = location.hash.replace(/^#/, '') || '/';
   const rerender = () => route();
@@ -191,11 +200,12 @@ async function route() {
       const range = all ? [0, melody.bars.length - 1] : melody.phrases[pi];
       const label = all ? t('mlAll') : `${t('mlBars')} ${range[0] + 1}–${range[1] + 1}`;
       const ex = normalize(melodyExercise(melody, range, model.patterns[item.pattern], {
-        id: all ? `${item.id}-all` : `${item.id}-p${pi}`, course: mtf[1], doneId: all ? item.id : null, back: item.href, flats: !!form.flats,
+        id: all ? `${item.id}-all` : `${item.id}-p${pi}`, course: mtf[1], doneId: all ? item.id : null, back: item.href, flats: !!form.flats, trackItem: item.id,
         title: `${item.title} · ${label}`,
         kicker: `${L(model.track.title).toUpperCase()} · ${t('melUpper')} · ${label}`
       }));
       document.title = `${item.title} · ${label} · Jazzlab`;
+      opened(item);
       cleanup = renderExercise(root, { ex, rerender });
     } else if (mtf) {
       // a lick over one chord as a normal exercise: Notes → In tempo → By heart; "by heart" passes the lick item
@@ -207,10 +217,11 @@ async function route() {
         if (!item.keys.includes(chord)) { message(t('notFound')); return; }
         setItemLinks((id) => model.items[id] ? { href: model.items[id].href, title: model.items[id].title } : null, mtf[1]);
         const ex = normalize(lickExerciseKey(klick, chord, model.patterns[item.pattern], {
-          id: `${item.id}-${chord.toLowerCase()}`, course: mtf[1], doneId: item.id, back: item.href,
+          id: `${item.id}-${chord.toLowerCase()}`, course: mtf[1], doneId: item.id, back: item.href, trackItem: item.id,
           kicker: `${L(model.track.title).toUpperCase()} · ${t('lickUpper')} · ${chord}`
         }));
         document.title = `${item.title} · ${chord} · Jazzlab`;
+        opened(item);
         cleanup = renderExercise(root, { ex, rerender });
         window.scrollTo(0, 0);
         return;
@@ -221,10 +232,11 @@ async function route() {
       if (!item || item.kind !== 'lick' || !form || !lickChords.includes(chord)) { message(t('notFound')); return; }
       setItemLinks((id) => model.items[id] ? { href: model.items[id].href, title: model.items[id].title } : null, mtf[1]);
       const ex = normalize(lickExercise(model.licks[item.lick], chord, model.patterns[item.pattern], {
-        id: `${item.id}-${chord.toLowerCase()}`, course: mtf[1], doneId: item.id, back: item.href, flats: !!form.flats,
+        id: `${item.id}-${chord.toLowerCase()}`, course: mtf[1], doneId: item.id, back: item.href, flats: !!form.flats, trackItem: item.id,
         kicker: `${L(model.track.title).toUpperCase()} · ${t('lickUpper')} · ${chord}`
       }));
       document.title = `${item.title} · ${chord} · Jazzlab`;
+      opened(item);
       cleanup = renderExercise(root, { ex, rerender });
     } else if (mti) {
       const model = await trackModel(mti[1]);
@@ -233,6 +245,7 @@ async function route() {
       setItemLinks((id) => model.items[id] ? { href: model.items[id].href, title: model.items[id].title } : null, mti[1]);
       const back = `#/track/${mti[1]}`;
       document.title = `${item.title} · Jazzlab`;
+      opened(item);
       if (item.kind === 'drill') cleanup = renderDrill(root, { track: model.track, itemId: item.id, item, back });
       else if (item.kind === 'ear' && item.game) cleanup = renderEarRel(root, { track: model.track, itemId: item.id, item, back });
       else if (item.kind === 'ear') cleanup = renderEar(root, { track: model.track, itemId: item.id, item, back });
@@ -269,14 +282,14 @@ async function route() {
         // a written exercise as a track item: "by heart" marks the item done and schedules its review
         const src = model.exercises[item.ex];
         if (!src) { message(t('notFound')); return; }
-        const ex = { ...src, back, doneId: item.id, kicker: `${L(model.track.title).toUpperCase()} · ${t('kind_exercise').toUpperCase()}` };
+        const ex = { ...src, back, doneId: item.id, trackItem: item.id, kicker: `${L(model.track.title).toUpperCase()} · ${t('kind_exercise').toUpperCase()}` };
         cleanup = renderExercise(root, { ex, rerender });
       } else if (item.kind === 'pattern') {
         const form = model.forms[item.form], pattern = model.patterns[item.pattern];
         // over: "bars" = the pattern over the whole form; default = over the form's short practice sequence
         const seq = item.over === 'bars' ? form.bars : form.practice || form.bars;
         const ex = normalize(patternExercise(pattern, seq, {
-          id: item.id, course: mti[1], swing: form.style === 'bossa' ? false : form.swing, flats: !!form.flats, back, title: item.title, about: item.about || null,
+          id: item.id, course: mti[1], trackItem: item.id, swing: form.style === 'bossa' ? false : form.swing, flats: !!form.flats, back, title: item.title, about: item.about || null,
           kicker: `${L(model.track.title).toUpperCase()} · ${t(pattern.comp ? 'kind_comp' : 'kind_pattern').toUpperCase()} · ${item.over === 'bars' ? L(form.title) : seq.join(' ')}`
         }));
         cleanup = renderExercise(root, { ex, rerender });

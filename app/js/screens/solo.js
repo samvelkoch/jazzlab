@@ -6,7 +6,7 @@
 // performance (store 'recordings', kind 'solo'), with listen back / MIDI download / delete.
 // With solo.rhythm (rhythm cells) the screen starts with a tap step: the cell in notation, tapped on one key (any key), then
 // the solo; the solo run is scored for `rhythm` too. With solo.call + solo.motif the band plays a one-bar motif to repeat / vary.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -49,7 +49,7 @@ export function renderSolo(root, { track, itemId, item, solo, form, pattern, rhy
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('soloUpper')}`), h('span.title', null, L(item.title || solo.title))),
-    h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const fbEl = h('span.fb', { 'aria-live': 'polite' });
   const chorusEl = h('span.barno');
   const palEl = h('div.solopal');
@@ -500,6 +500,7 @@ export function renderSolo(root, { track, itemId, item, solo, form, pattern, rhy
         const b = p.best || {}, rr = (x) => (x.total ? x.ok / x.total : null), mx = (a, v) => (v == null ? a : Math.max(a || 0, v));
         return { ...p, runs: (p.runs || 0) + 1, best: { inside: mx(b.inside, total.inside), grid: mx(b.grid, total.grid), phrases: mx(b.phrases, total.phrases), pitches: mx(b.pitches, total.pitches), rests: mx(b.rests, rr(total.rests)), targets: mx(b.targets, rr(total.targets)), cover: total.targets.changes ? mx(b.cover, coverage(total.targets)) : b.cover, rhythm: mx(b.rhythm, rr(total.rhythm)), motif: mx(b.motif, rr(total.motif)), ends: mx(b.ends, rr(total.ends)) } };
       });
+      const dueNow = wasDue;
       if (ok) {
         updateEx(itemId, (p) => ({ ...p, stages: { ...p.stages, done: true } }));
         scheduleReview(itemId, true);
@@ -510,6 +511,11 @@ export function renderSolo(root, { track, itemId, item, solo, form, pattern, rhy
       }
       if (CH > 1) board.prepend(boardRow(t('soRunBoard'), total, line));
       else { board.replaceChildren(boardRow(t('soRunBoard'), total, line)); }
+      // the end panel (ui.js): the run is over, so nothing is covered; a miss on a solo already passed and not due is practice
+      if (ok || first || dueNow) {
+        const res = `${pct(total.inside)} ${t('soMInside')} · ${pct(total.grid)} ${t('soMGrid')} · ${Math.round(total.phrases * 10) / 10} ${t('soMPhrases')}`;
+        endPanelFor(itemId, { passed: ok, resultHtml: res, title: L(item.title || solo.title), onAgain: () => primary.focus() });
+      }
     }
     const acc = rhythmAccuracy(notes, r);
     const rec = { id: Date.now().toString(36), itemId, kind: 'solo', date: new Date().toISOString(), bpm: r.bpm, swing: r.swing, choruses: done, ending: 0, notes,
