@@ -20,6 +20,7 @@ import { noteName } from '../music/notes.js';
 import { lickNotes, lickSpell, patternBar, barChords, lickKeyNotes, lickOverKey } from '../music/forms.js';
 import { scoreRepeat, keyHint, beatKey, isBlack, phraseSteps } from '../music/lickfb.js';
 import { createStepRibbon, runSteps } from '../music/stepribbon.js';
+import { createPhraseStaff } from '../music/phrasestaff.js';
 import * as audio from '../music/audio.js';
 import { groove } from '../music/drums.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
@@ -133,7 +134,9 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   // the step ribbon under the keys (notes and echo stages) and «Показать»: the phrase once, slowly, now moving along it
   const ribEl = h('div');
   const showBtn = h('button.showbtn', { type: 'button', title: t('showPhraseTitle'), 'aria-pressed': 'false', onclick: () => (showRun ? stopShow(true) : startShow()) }, t('showPhrase'));
-  const ribbonBar = h('div.ribbonbar', null, ribEl, showBtn);
+  // «Ноты»: the phrase on a staff between the text and the keys (notes and echo stages, the learner's choice)
+  const pstaff = createPhraseStaff({ names: nameMode(settings, 'key'), onPick: (i) => pickStep(i) });
+  const ribbonBar = h('div.ribbonbar', null, ribEl, showBtn, pstaff.btn);
   const kbPanel = h('section.panel.kbpanel', null, kbEl, ribbonBar);
 
   const bpmOut = h('output.bpm');
@@ -147,7 +150,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   const footHint = h('span.foothint');
   const primary = h('button.btn.accent.xl', { type: 'button', onclick: onPrimary });
   const footer = h('footer.actions', null, h('div.footsegs', null, swingSeg, beatSeg), tempoBox, footHint, h('div.grow'), primary);
-  const screen = h('div.exscreen.impscreen.lickscreen', null, header, h('main.ex.imp', null, panel, kbPanel), footer);
+  const screen = h('div.exscreen.impscreen.lickscreen', null, header, h('main.ex.imp', null, panel, pstaff.panel, kbPanel), footer);
   root.replaceChildren(screen);
   const footRO = trackFootH(screen, footer); // phone: the keyboard sticks right above the footer
 
@@ -170,22 +173,23 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   let showRun = null, badAt = -1, okAt = -1, okT = 0; // «Показать» running: { stop, k }; the ribbon step marked wrong
   /** the step on the keys and the ribbon: «Показать» > the notes stage's next note > the echo stage's step */
   const viewAt = () => (showRun ? Math.max(0, showRun.k) : st.stage === 'notes' ? st.ni : st.vi);
-  function clearWrong() { kb.hint({}); if (badAt >= 0) ribbon.mark(badAt, null); badAt = -1; }
+  function clearWrong() { kb.hint({}); if (badAt >= 0) ribbon.mark(badAt, null); badAt = -1; pstaff.clearWrong(); }
   /** keys: only now (solid + finger) and next (tint); the rhythm stage: no colour at all (pitch does not matter there) */
   function paintKeys() {
     clearWrong();
     ribbonBar.hidden = st.stage === 'rhythm';
+    pstaff.setAllowed(st.stage !== 'rhythm');
     if (st.stage === 'rhythm') { kb.show({ rh: null, lh: null }, { rh: null, lh: null }, 'both'); return; }
     const i = Math.min(viewAt(), notes.length - 1), cur = notes[i], nx = notes[i + 1];
     kb.show({ rh: { notes: [spelled(cur)], f: [cur.f] }, lh: null }, { rh: nx && nx.m !== cur.m ? { notes: [spelled(nx)], f: [nx.f] } : null, lh: null }, 'rh');
-    ribbon.setCurrent(i);
+    ribbon.setCurrent(i); pstaff.setStep(i);
   }
-  const paintRibbon = () => ribbon.set(phraseSteps(notes, nm));
+  const paintRibbon = () => { ribbon.set(phraseSteps(notes, nm)); pstaff.set(notes, spelled); };
   /** a click on a ribbon step: now / next move there (the notes stage: the run goes on from there, and does not count) */
   function pickStep(i) {
     stopShow(true);
     if (st.stage === 'notes') {
-      st.ni = i; st.part = i > 0; if (i === 0) st.slip = false;
+      st.ni = i; st.part = i > 0; if (i === 0) st.slip = false; pstaff.clearMarks();
       noteMsg.replaceChildren(); noteMsg.className = 'lqmsg';
     } else st.vi = i;
     paintKeys();
@@ -336,7 +340,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
   }
   function onPrimary() {
     stopShow(true);
-    if (st.stage === 'notes') { st.ni = 0; st.slip = false; st.part = false; noteMsg.replaceChildren(); noteMsg.className = 'lqmsg'; paintKeys(); return; }
+    if (st.stage === 'notes') { st.ni = 0; st.slip = false; st.part = false; noteMsg.replaceChildren(); noteMsg.className = 'lqmsg'; pstaff.clearMarks(); paintKeys(); return; }
     if (st.playing) stop(); else play();
   }
   function setBpm(v) {
@@ -535,13 +539,15 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
     if (m !== cur.m) {
       st.slip = true; st.streak = 0;
       // the wrong key stays red, and so does the ribbon's step, until the right key (paintKeys clears both)
-      kb.hint({ [m]: 'bad' }); if (badAt >= 0 && badAt !== st.ni) ribbon.mark(badAt, null); badAt = st.ni; ribbon.mark(st.ni, 'bad');
+      kb.hint({ [m]: 'bad' }); if (badAt >= 0 && badAt !== st.ni) ribbon.mark(badAt, null); badAt = st.ni; ribbon.mark(st.ni, 'bad'); pstaff.wrong(m);
       const k = keyHint(cur.m, m);
       noteFb('bad', `<b>${names ? `${t('lqWrongKey')}. ${cap(whereWord(cur.m, m, spelled(cur)))}` : `${t('lqWrongKey')}: ${whereWord(cur.m, m)}`}</b><br>${t('lqWrongSub')}`, k.dir === 'left' ? '←' : '→');
       paintDots();
       return;
     }
     const doneAt = st.ni;
+    if (doneAt === 0) pstaff.clearMarks(); // a new run: the staff's green notes start over
+    pstaff.mark(doneAt, 'ok'); // the finished step stays green on the staff for the run
     st.ni++;
     if (st.ni >= notes.length) {
       if (st.part) noteFb('meh', `<b>${t('lqRunPart')}</b> ${t('lqRunPartSub')}`);

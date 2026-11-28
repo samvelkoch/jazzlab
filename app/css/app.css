@@ -295,11 +295,23 @@ svg.staff { width: 100%; height: 100%; display: block; }
 .showbtn::before { content: ""; width: 10px; height: 12px; margin-top: -3px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .showbtn[aria-pressed="true"]::before { clip-path: none; width: 10px; height: 10px; }
 .showbtn:hover { background: var(--fg); color: var(--bg); }
+.notesbtn { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 3px 2px 0; cursor: pointer;
+  border: 0; border-bottom: 2px solid var(--fg); background: transparent; color: var(--fg); font: 800 22px/1 var(--display); text-transform: uppercase; }
+.notesbtn::before { content: ""; width: 12px; height: 12px; margin-top: -3px; box-sizing: border-box; border: 2px solid currentColor; } /* off: an empty square */
+.notesbtn[aria-pressed="true"]::before { background: currentColor; } /* on: filled */
+.notesbtn:hover { background: var(--fg); color: var(--bg); }
+/* the phrase on a staff («Ноты», lick and question / answer): one treble staff between the text and the keys; a fixed
+   height so the keyboard stays on screen, the text panel above gives way (it scrolls) */
+.pstaff { flex: none; padding: 6px 0 2px; background: var(--paper); }
+.pstaffwrap { display: flex; overflow: hidden; }
+.pstaff svg.staff { width: auto; max-width: 100%; height: clamp(110px, 20dvh, 190px); min-width: 0; }
 @media (max-width: 640px) {
   .ribbonbar { padding: 0 16px; gap: 10px; }
   .ribbon { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
   .rstep { min-height: 36px; padding: 6px 8px 3px; font-size: 18px; }
-  .showbtn { font-size: 20px; }
+  .showbtn, .notesbtn { font-size: 20px; }
+  .pstaffwrap { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .pstaff svg.staff { max-width: none; height: 140px; min-width: 0; flex: none; }
 }
 
 footer.actions { flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;

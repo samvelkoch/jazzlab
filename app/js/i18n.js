@@ -154,6 +154,7 @@ const DICT = {
     lqRunPart: 'Фраза доиграна не с начала.', lqRunPartSub: 'В зачёт идут прогоны с первой ноты, следующий начинается с неё.',
     // the step ribbon under the keys (lick, question and answer)
     ribbonAria: 'Порядок нот фразы', ribbonStep: 'Шаг {i}', fingerAbbr: 'п.', fingerW: 'палец', showPhrase: 'Показать', showPhraseTitle: 'Медленно проиграть фразу и показать её ноты по порядку',
+    phraseStaff: 'Ноты', phraseStaffTitle: 'Показать фразу на нотном стане', phraseStaffAria: 'Фраза нотами',
     // question and answer (kind qa)
     kind_qa: 'Разговор', qaKicker: 'РАЗГОВОР', qa_ear: 'Услышь', qa_answer: 'Ответь фразой', qa_own: 'Свой ответ',
     qaGoal: 'Пианино спрашивает, ты отвечаешь', qaGoalText: 'Музыка, как речь: вопрос повисает и ждёт продолжения, ответ приходит домой и ставит точку. Когда ты так «разговариваешь», импровизация звучит понятно, и придумывать надо меньше: спросили, ответил.',
@@ -490,6 +491,7 @@ const DICT = {
     lqRunClean: 'No slips!', lqRunSlip: 'Phrase done, with a slip.', lqRunSlipSub: 'Once more: 3 runs in a row with no slip.',
     lqRunPart: 'Phrase finished, not from the start.', lqRunPartSub: 'Only runs from the first note count; the next one starts there.',
     ribbonAria: 'The order of the phrase', ribbonStep: 'Step {i}', fingerAbbr: 'f.', fingerW: 'finger', showPhrase: 'Show', showPhraseTitle: 'Play the phrase slowly and show its notes in order',
+    phraseStaff: 'Staff', phraseStaffTitle: 'Show the phrase on a staff', phraseStaffAria: 'The phrase in notation',
     kind_qa: 'Conversation', qaKicker: 'CONVERSATION', qa_ear: 'Hear it', qa_answer: 'Answer with the phrase', qa_own: 'Your own answer',
     qaGoal: 'The piano asks, you answer', qaGoalText: 'Music is like speech: a question hangs and waits, an answer comes home and puts a full stop. When you "talk" like this, improvising makes sense and needs less inventing: asked, answered.',
     qaRule_ear: 'A phrase sounds. Tap "Hangs, question" or "Home, answer". 6 of 8 right, then on.',
