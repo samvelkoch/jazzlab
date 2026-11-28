@@ -300,17 +300,20 @@ svg.staff { width: 100%; height: 100%; display: block; }
 .notesbtn::before { content: ""; width: 12px; height: 12px; margin-top: -3px; box-sizing: border-box; border: 2px solid currentColor; } /* off: an empty square */
 .notesbtn[aria-pressed="true"]::before { background: currentColor; } /* on: filled */
 .notesbtn:hover { background: var(--fg); color: var(--bg); }
-/* the phrase on a staff («Ноты», lick and question / answer): one treble staff between the text and the keys; a fixed
-   height so the keyboard stays on screen, the text panel above gives way (it scrolls) */
-.pstaff { flex: none; padding: 6px 0 2px; background: var(--paper); }
-.pstaffwrap { display: flex; overflow: hidden; }
-.pstaff svg.staff { width: auto; max-width: 100%; height: clamp(110px, 20dvh, 190px); min-width: 0; }
+/* the phrase on a staff («Ноты», lick and question / answer): one treble staff between the text and the keys. It never
+   pushes the keyboard off screen: its height is a flex basis it gives up when space is short. Where the text panel above
+   scrolls (echo, qa) the panel gives way first; in the lick's notes stage the panel keeps its content height (heading,
+   chips) and the staff takes what is left. */
+.pstaff { flex: 0 1 clamp(110px, 20dvh, 190px); min-height: 72px; display: flex; flex-direction: column; padding: 6px 0 2px; background: var(--paper); }
+.pstaffwrap { flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; }
+.pstaff svg.staff { width: auto; max-width: 100%; height: 100%; min-width: 0; }
 @media (max-width: 640px) {
   .ribbonbar { padding: 0 16px; gap: 10px; }
   .ribbon { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
   .rstep { min-height: 36px; padding: 6px 8px 3px; font-size: 18px; }
   .showbtn, .notesbtn { font-size: 20px; }
-  .pstaffwrap { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .pstaff { flex: none; min-height: 0; }
+  .pstaffwrap { flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
   .pstaff svg.staff { max-width: none; height: 140px; min-width: 0; flex: none; }
 }
 
@@ -902,6 +905,9 @@ svg.rnote { width: 100%; height: auto; max-height: 104px; display: block; }
 .lqlines:empty { display: none; }
 .lqnotes { display: flex; flex-direction: column; gap: 14px; }
 .lqseqrow { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+/* the notes stage: the panel keeps its content (heading, chips) and never scrolls; the staff under it gives way */
+.lickscreen[data-lstage="notes"] .lickpanel { flex: none; overflow: visible; }
+.lickscreen[data-lstage="notes"] .pstaff { flex-grow: 1; max-height: 200px; } /* ...and takes the room left over, up to 200px */
 /* the notes stage's chips: a step each (in step with the ribbon under the keys), the current one filled, «сейчас» */
 .lqseq { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; min-width: 0; }
 .lqnote { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -917,6 +923,21 @@ svg.rnote { width: 100%; height: auto; max-height: 104px; display: block; }
 .lickscreen .lqnote.named b { width: auto; min-width: 52px; padding: 0 8px; font-size: 20px; white-space: nowrap; } /* note names on: «E♭²» */
 .lickscreen .lqnote.named.cur b { min-width: 66px; font-size: 26px; }
 .lickscreen .lqnote.named sup { font-size: .55em; margin-left: 2px; opacity: .8; }
+/* a short laptop window (< 850px high): the notes stage drops the explanation under the heading and the chips go to one
+   44px line (name + finger; the «чёрная / белая / сейчас» caption goes, a black key keeps its ink frame), paddings
+   tighten, so heading, chips, staff, keys, ribbon and Start all fit without scrolling */
+@media (min-width: 641px) and (max-height: 849px) {
+  .lickscreen[data-lstage="notes"] .lqsub { display: none; }
+  .lickscreen[data-lstage="notes"] .lickpanel { padding: 6px 0 4px; gap: 4px; }
+  .lickscreen[data-lstage="notes"] .lqnotes { gap: 6px; }
+  .lickscreen .lqnote small { display: none; }
+  .lickscreen .lqnote b, .lickscreen .lqnote.cur b { width: 44px; height: 44px; font-size: 22px; }
+  .lickscreen .lqnote.named b, .lickscreen .lqnote.named.cur b { min-width: 44px; width: auto; font-size: 18px; }
+  .lickscreen .lqseqrow .btn { min-height: 44px; }
+  .lickscreen main.ex { gap: 8px; padding-top: 8px; }
+  .lickscreen .kbpanel { padding: 8px 0; }
+  .lickscreen .ribbonbar { margin-top: 8px; }
+}
 .lickscreen .lqchip b.named { width: auto; min-width: 42px; max-width: 100%; padding: 0 1px; font-size: 13px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; }
 .lickscreen .lqchip b.named sup { display: none; } /* the chip is narrow: the name only, the finger is in the lines */
 .lickscreen .lickroll.named .rinner { left: 10%; } /* room for «E♭ 3» in the row labels */
