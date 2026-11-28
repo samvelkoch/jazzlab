@@ -306,6 +306,11 @@ const DICT = {
     dataNoStorage: 'Хранилище браузера недоступно (приватный режим?).'
     // the band (band.js): «Один» (jam.js) and «С партнёром» (session.js), style packs
     , bandTitle: 'Бэнд', bandHow: 'Как играем', bandSolo: 'Один', bandPartner: 'С партнёром', bandPacks: 'Стили',
+    bandOut: 'Звук бэнда', bandOutSpk: 'колонки', bandOutPiano: 'пианино', bandCheck: 'Проверка инструментов',
+    bandCheckNote: 'Нажми и послушай: если партии не слышно из пианино, оставь её в колонках.', bandToSpk: 'в колонки',
+    bandChk_bass: 'Контрабас', bandChk_organ: 'Орган', bandChk_guitar: 'Гитара', bandChk_vibes: 'Вибрафон',
+    bandChk_sax: 'Саксофон', bandChk_clarinet: 'Кларнет', bandChk_drums: 'Барабаны', bandChk_brushes: 'Щётки',
+    bandPart_bass: 'Бас', bandPart_chords: 'Аккорды', bandPart_partner: 'Партнёр', bandPart_drums: 'Ударные',
     jamKicker: 'СВОБОДНАЯ ИГРА', jamStyle: 'Стиль', jamForm: 'Форма', jamTempo: 'Темп',
     jamVol: 'Громкость фона', jamVolDown: 'Тише', jamVolUp: 'Громче', jamVariety: 'Разнообразие', jamVarLow: 'мало', jamVarHigh: 'много',
     jamMode: 'Подсветка', jamModeChords: 'по аккордам', jamModeSimple: 'одна гамма', jamNoSimple: 'Для этой формы только по аккордам',
@@ -656,6 +661,11 @@ const DICT = {
     dataNoStorage: 'Browser storage is not available (private mode?).'
     // the band (band.js): «Один» (jam.js) and «С партнёром» (session.js), style packs
     , bandTitle: 'Band', bandHow: 'How we play', bandSolo: 'Alone', bandPartner: 'With a partner', bandPacks: 'Styles',
+    bandOut: 'Band sound', bandOutSpk: 'speakers', bandOutPiano: 'piano', bandCheck: 'Instrument check',
+    bandCheckNote: 'Tap and listen: if a part does not sound from the piano, keep it on the speakers.', bandToSpk: 'to speakers',
+    bandChk_bass: 'Double bass', bandChk_organ: 'Organ', bandChk_guitar: 'Guitar', bandChk_vibes: 'Vibraphone',
+    bandChk_sax: 'Saxophone', bandChk_clarinet: 'Clarinet', bandChk_drums: 'Drums', bandChk_brushes: 'Brushes',
+    bandPart_bass: 'Bass', bandPart_chords: 'Chords', bandPart_partner: 'Partner', bandPart_drums: 'Drums',
     jamKicker: 'FREE PLAY', jamStyle: 'Style', jamForm: 'Form', jamTempo: 'Tempo',
     jamVol: 'Band volume', jamVolDown: 'Softer', jamVolUp: 'Louder', jamVariety: 'Variety', jamVarLow: 'little', jamVarHigh: 'a lot',
     jamMode: 'Keys', jamModeChords: 'by chord', jamModeSimple: 'one scale', jamNoSimple: 'This form has only the by-chord view',

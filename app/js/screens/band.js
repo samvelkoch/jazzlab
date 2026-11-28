@@ -4,16 +4,25 @@
 // mountPartner). This shell owns the header, the tabs, the style packs (jam.json packs: pack tabs, the chosen pack's
 // styles as a ruled list), «Настройки» (form, tempo, volume + the mode's own controls), the footer and Start. Form,
 // style, tempo and volume are shared by both tabs and remembered in the store key `band`
-// ({ form, style, vol, bpm: { [style]: n }, open, tab, variety, mode, format, partner }), seeded once from the old
-// `jam` / `jamSession` keys (music/jam.js seedBand). Switching tabs while the band plays stops it.
+// ({ form, style, vol, bpm: { [style]: n }, open, tab, variety, mode, format, partner, out, outOff }), seeded once from the
+// old `jam` / `jamSession` keys (music/jam.js seedBand). Switching tabs while the band plays stops it.
+// «Звук бэнда» (out: 'speakers' | 'piano', shown only while a MIDI output exists) and, on the piano, the instrument check
+// (a two-bar test per instrument, «в колонки» per part = outOff): music/bandout.js; the modes take their backend from
+// ctx.bandOut at Start.
 import { h, ICON, themeButton, midiChip, trackFootH } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { store } from '../store.js';
-import { resolveStyle, defaultStyle, packOf, seedBand } from '../music/jam.js';
-import { mountSolo } from './jam.js';
+import { resolveStyle, defaultStyle, packOf, seedBand, voiceFor } from '../music/jam.js';
+import { createBandOut, playCheck, backendOf } from '../music/bandout.js';
+import * as audio from '../music/audio.js';
+import { midiState, onMidiState, sendNote, sendCC, sendProgram, silence, bandLock } from '../music/midi.js';
+import { mountSolo, VOL } from './jam.js';
 import { mountPartner } from './session.js';
 
 const TABS = ['solo', 'partner'];
+const MIDI = { state: midiState, sendNote, sendCC, sendProgram, silence, bandLock };
+// the instrument check: a row per part (outOff names), its test buttons (bandout.js CHECKS)
+const CHECK_ROWS = [['bass', ['bass'], ['bass']], ['chords', ['organ', 'guitar', 'vibes'], ['comp', 'pad']], ['partner', ['sax', 'clarinet'], ['partner']], ['drums', ['drums', 'brushes'], ['drums']]];
 
 /** The stored band choices; the first call on a profile without them reads the old two screens' keys once. */
 export function loadBand() {
@@ -114,6 +123,49 @@ export function renderBand(root, { jam, forms, patterns, fid, melody, ending, li
     h('button', { type: 'button', 'aria-label': t('jamVolUp'), onclick: () => setVol(st.vol + 1) }, '+'));
   const lab = (text, el) => h('div.jamctl', null, h('span.fvlabel', null, text), el);
   const setRow = h('div.jamrow');
+
+  // «Звук бэнда: колонки / пианино» + (piano) the instrument check; only while a MIDI output exists
+  const outOff = () => (Array.isArray(band.outOff) ? band.outOff : []);
+  const outTabs = h('div.bpacks.bouttabs', { role: 'tablist', 'aria-label': t('bandOut') },
+    ...['speakers', 'piano'].map((v) => h('button', { type: 'button', role: 'tab', 'data-v': v, onclick: () => setOut(v) }, t(v === 'piano' ? 'bandOutPiano' : 'bandOutSpk'))));
+  const chkRows = CHECK_ROWS.map(([row, ids, parts]) => {
+    const off = h('button.boff', { type: 'button', 'data-parts': parts.join(' '), onclick: () => toggleOff(parts) }, t('bandToSpk'));
+    const btns = ids.map((id) => h('button.bchk', { type: 'button', 'data-v': id, onclick: (e) => check(id, e.currentTarget) }, t('bandChk_' + id)));
+    return h('div.bchkrow', null, h('span.bchkpart', null, t('bandPart_' + row)), h('div.bchkbtns', null, ...btns), off);
+  });
+  const chkBox = h('div.bchkbox', null, h('span.fvlabel', null, t('bandCheck')), h('p.muted.bchknote', null, t('bandCheckNote')), ...chkRows);
+  const outBox = h('div.jamctl.boutbox', null, h('span.fvlabel', null, t('bandOut')), outTabs, chkBox);
+  function paintOut() {
+    const can = !!midiState().canPlay, cur = backendOf(band.out, can);
+    outBox.hidden = !can;
+    outTabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === cur)));
+    chkBox.hidden = cur !== 'piano';
+    chkRows.forEach((r) => { const b = r.querySelector('.boff'); b.setAttribute('aria-pressed', String(b.dataset.parts.split(' ').every((p) => outOff().includes(p)))); });
+  }
+  const stopBand = () => { if (mode && mode.running()) mode.halt(); };
+  function setOut(v) {
+    if (v === backendOf(band.out, !!midiState().canPlay)) return;
+    stopBand(); save({ out: v }); paintOut();
+  }
+  function toggleOff(parts) {
+    stopBand();
+    const has = parts.every((p) => outOff().includes(p));
+    save({ outOff: has ? outOff().filter((p) => !parts.includes(p)) : [...new Set([...outOff(), ...parts])] });
+    paintOut();
+  }
+  let chkTimer = 0;
+  function check(id, btn) {
+    stopBand();
+    const p = playCheck(id, { midi: MIDI, grooves: jam.grooves || {}, vg: VOL[st.vol - 1] });
+    if (!p) return;
+    chkBox.querySelectorAll('.bchk').forEach((b) => b.classList.toggle('now', b === btn));
+    const end = p.notes.reduce((a, n) => Math.max(a, n.at + n.dur), 0);
+    clearTimeout(chkTimer); chkTimer = setTimeout(() => btn.classList.remove('now'), 150 + end * 1000);
+  }
+  const offMidi = onMidiState(() => paintOut());
+  // the backend of a run (the mode calls it at Start); kept to follow the volume
+  let curOut = null;
+  const bandOut = (setup) => (curOut = createBandOut({ band, setup, audio, midi: MIDI, voiceFor, vg: VOL[st.vol - 1] }));
   const shared = [lab(t('jamForm'), formSel), lab(t('jamTempo'), tempoBox), lab(t('jamVol'), volBox)];
   const setBox = h('details.jamset', { open: st.open, ontoggle: () => { st.open = setBox.open; save(); } }, h('summary', null, t('settings')), setRow);
 
@@ -130,7 +182,7 @@ export function renderBand(root, { jam, forms, patterns, fid, melody, ending, li
 
   function paintBpm() { bpmOut.innerHTML = `♩ ${bpmOf()}`; }
   function setBpm(v) { if (!guard()) return; st.bpm[st.style.id] = Math.max(40, Math.min(200, Math.round(v))); save(); paintBpm(); if (mode) mode.changed(); }
-  function setVol(v) { st.vol = Math.max(1, Math.min(5, v)); save(); volOut.textContent = `${st.vol} / 5`; } // the volume follows at once, also while playing
+  function setVol(v) { st.vol = Math.max(1, Math.min(5, v)); save(); volOut.textContent = `${st.vol} / 5`; if (curOut) curOut.setVol(VOL[st.vol - 1]); } // the volume follows at once, also while playing
   function paintPrimary(run) { primary.innerHTML = run ? ICON.stop + `<span>${t('stop')}</span>` : ICON.play + `<span>${t('play')}</span>`; }
   function paintLocks() { const off = !!(mode && mode.locks && mode.running()); [...lockable, ...styleBox.querySelectorAll('button')].forEach((el) => { el.disabled = off; }); }
 
@@ -139,6 +191,7 @@ export function renderBand(root, { jam, forms, patterns, fid, melody, ending, li
   const ctx = {
     st, bpmOf, jam, forms, form, fid, melody, ending, licks,
     get band() { return band; },
+    bandOut,
     save: (patch) => save(patch),
     body, kbEl, panel, header, footer, kbPanel,
     setHint: (text) => { footHint.textContent = text; },
@@ -152,7 +205,7 @@ export function renderBand(root, { jam, forms, patterns, fid, melody, ending, li
     if (st.tab === 'partner') panel.replaceChildren(tabBar, body, styleBox, setBox); else panel.replaceChildren(tabBar, styleBox, setBox, body);
     kbEl.replaceChildren();
     mode = (st.tab === 'partner' ? mountPartner : mountSolo)(ctx);
-    setRow.replaceChildren(...shared, ...mode.settings);
+    setRow.replaceChildren(...shared, ...mode.settings, outBox);
     paintPrimary(false); paintLocks();
   }
   function setTab(v) {
@@ -171,6 +224,7 @@ export function renderBand(root, { jam, forms, patterns, fid, melody, ending, li
   return () => {
     if (mode) { mode.destroy(); mode = null; }
     if (footRO) footRO.disconnect();
+    offMidi(); clearTimeout(chkTimer);
     document.removeEventListener('keydown', onKey);
     header.querySelectorAll('.chip').forEach((c) => c._cleanup && c._cleanup());
   };
