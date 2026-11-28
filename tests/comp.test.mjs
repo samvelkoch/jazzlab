@@ -7,13 +7,14 @@ import { patternExercise, compBar, compBars, parseChord, barChords, chordPcs } f
 import { normalize, buildSteps } from '../app/js/music/exercise.js';
 import { parsePattern } from '../app/js/music/rhythm.js';
 import { toMidi } from '../app/js/music/notes.js';
+import { BASIC_GROOVES } from '../app/js/music/drums.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'));
 const form = read('content/forms/blue-bossa.json'), bt = read('content/tracks/bossa.json');
 const pats = Object.fromEntries(['c1', 'c2', 'c3'].map((id) => [id, read(`content/patterns/${id}.json`)]));
-// drums.js needs a browser (audio); read the clave out of its source
-const BOSSA_CLAVE = JSON.parse(/BOSSA_CLAVE = (\[\[.*?\]\]);/.exec(readFileSync(join(root, 'app/js/music/drums.js'), 'utf8'))[1]);
+// the bossa clave of the drummer (music/drums.js is pure now): the rim clicks of bar A and bar B
+const BOSSA_CLAVE = BASIC_GROOVES.bossa.hits.map((bar) => bar.rim.map(([t]) => t));
 const eq = (a, b, m) => assert.deepEqual(a, b, m);
 const tech = ({ title, does, about, ...rest }) => rest; // an item without its texts (title / does / about: tests/words.test.mjs)
 

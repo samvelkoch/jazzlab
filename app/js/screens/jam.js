@@ -2,7 +2,9 @@
 // drums) loops over a form in a chosen style until Stop; the learner improvises with the right hand. Nothing is judged or
 // recorded. The keyboard shows the palette of the moment, the keys that end a phrase («дом») and the keys that hang («висит»).
 // The band is generated a chorus at a time by music/jam.js (the next chorus at the start of the last bar of the current one)
-// and scheduled on the audio clock by a look-ahead loop (25 ms timer, 150 ms ahead), as on the solo screen.
+// and scheduled on the audio clock by a look-ahead loop (25 ms timer, 150 ms ahead), as on the solo screen. The loop walks
+// each bar in 48 ticks (music/jam.js TICKS): every layer sits on its own grid (eighths, triplets, sixteenths), bandEvents
+// gives the bar's drums and notes with their tick.
 // Form, style, tempo and volume belong to the band screen (ctx.st); this mode owns «Разнообразие» and «Подсветка».
 import { h } from '../ui.js';
 import { t, plural } from '../i18n.js';
@@ -12,12 +14,10 @@ import { nameMode } from '../music/names.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { parseChord, patSpell } from '../music/forms.js';
 import { paletteAt } from '../music/solo.js';
-import { makeChorus, fillHits, endKeys, nextChange } from '../music/jam.js';
-import { groove } from '../music/drums.js';
+import { makeChorus, endKeys, nextChange, bandEvents, voiceFor, TICKS } from '../music/jam.js';
 import * as audio from '../music/audio.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
 
-const PER = 8;
 export const VOL = [0.25, 0.45, 0.65, 0.85, 1]; // background volume, 5 steps
 export const KB_LO = 60, KB_HI = 84; // C4..C6
 const pcm = (m) => ((m % 12) + 12) % 12;
@@ -169,7 +169,7 @@ export function mountSolo(ctx) {
   function paintLocks() { locked.forEach((el) => { el.disabled = !!run; }); }
 
   // ---------- transport ----------
-  let timer = 0, raf = 0, g = 0, beatTime = 0, queue = [], run = null, sentMidi = false;
+  let timer = 0, raf = 0, g = 0, queue = [], run = null, sentMidi = false;
   function gen(c, prev) { return makeChorus(run.style, bars, { chorus: c, variety: run.variety, rng: Math.random, prev }); }
   function start() {
     if (run || !audio.ensureAudio()) return;
@@ -177,33 +177,42 @@ export function mountSolo(ctx) {
     let t0 = audio.now() + 0.12;
     for (let k = 0; k < 4; k++) { audio.click(t0 + k * beat, k === 0); queue.push({ t: t0 + k * beat, ci: k + 1 }); }
     t0 += 4 * beat;
-    run = { t0, beat, style: st.style, variety: own.variety, swingOff: st.style.swing ? beat * 2 / 3 : beat / 2, ch: {} };
+    run = { t0, beat, barLen: 4 * beat, style: st.style, variety: own.variety, ch: {}, ev: [], ei: 0 };
+    [st.style.compVoice, st.style.padVoice].forEach((v) => { if (v && v !== 'piano') audio.preloadVoice(v); }); // C3: the sample sets
     const c0 = gen(0, null);
     run.ch[0] = c0;
-    g = 0; beatTime = t0; sentMidi = false;
+    g = 0; sentMidi = false;
     ctx.onRun(true); paintHint(); paintLocks(); paintChorus(0);
     timer = setInterval(schedule, 25); schedule(); raf = requestAnimationFrame(tick);
+  }
+  /** One event of bandEvents at its time: drums, the bass, or the comp / pad on the style's voice (the piano until loaded). */
+  function playEv(e, time, r) {
+    const vg = VOL[st.vol - 1];
+    if (e.part === 'drums') { audio.drum(e.kind, time, e.v * vg * (r.style.drumGain == null ? 1 : r.style.drumGain)); return; }
+    const dur = e.stac ? Math.min(r.beat * 0.5, 0.25) : e.len * r.barLen * 0.92;
+    if (e.part === 'bass') { bass1(e.m, time, dur, e.v * vg); return; }
+    const voice = voiceFor(e.part === 'pad' ? r.style.padVoice || r.style.compVoice : r.style.compVoice, audio.voiceReady);
+    if (voice === 'piano') play1(e.m, time, dur, e.v * vg); else audio.voiceNote(voice, e.m, time, dur, e.v * vg);
   }
   function schedule() {
     if (!run) return;
     const r = run, now = audio.now(), ahead = now + 0.15;
     for (;;) {
-      const slot = g % PER, barG = Math.floor(g / PER), bar = barG % NB, chorus = Math.floor(barG / NB);
-      const time = beatTime + (slot % 2 ? r.swingOff : 0);
+      const k = g % TICKS, barG = Math.floor(g / TICKS), bar = barG % NB, chorus = Math.floor(barG / NB);
+      const time = r.t0 + (barG + k / TICKS) * r.barLen;
       if (time > ahead) break;
-      // the next chorus is made at the start of the last bar of this one
-      if (slot === 0 && bar === NB - 1 && !r.ch[chorus + 1]) { r.ch[chorus + 1] = gen(chorus + 1, r.ch[chorus].prev); delete r.ch[chorus - 1]; }
-      if (!r.ch[chorus]) r.ch[chorus] = gen(chorus, r.ch[chorus - 1] ? r.ch[chorus - 1].prev : null); // safety (a one-bar form)
-      const cb = r.ch[chorus].bars[bar];
-      if (time >= now - 0.03) { // a slot already in the past (a throttled background tab) is skipped, not played late
-        const vg = VOL[st.vol - 1], dg = vg * (r.style.drumGain == null ? 1 : r.style.drumGain);
-        groove(slot, time, { swing: r.style.drums === 'swing', style: r.style.drums === 'bossa' ? 'bossa' : null, bar: barG, gain: dg });
-        if (cb.fill) fillHits(r.style, slot).forEach((x) => audio.drum(x.kind, time, x.v * dg));
-        cb.notes.forEach((n) => { if (n.t === slot) (n.part === 'bass' ? bass1 : play1)(n.m, time, n.stac ? Math.min(r.beat * 0.5, 0.25) : n.d * r.beat / 2 * 0.92, n.v * vg); });
-        if (slot === 0) queue.push({ t: time, barStart: bar, chorus });
-        queue.push({ t: time, g });
+      if (k === 0) {
+        // the next chorus is made at the start of the last bar of this one
+        if (bar === NB - 1 && !r.ch[chorus + 1]) { r.ch[chorus + 1] = gen(chorus + 1, r.ch[chorus].prev); delete r.ch[chorus - 1]; }
+        if (!r.ch[chorus]) r.ch[chorus] = gen(chorus, r.ch[chorus - 1] ? r.ch[chorus - 1].prev : null); // safety (a one-bar form)
+        r.ev = bandEvents(r.style, r.ch[chorus].bars[bar], barG); r.ei = 0;
       }
-      if (slot % 2) beatTime += r.beat;
+      const live = time >= now - 0.03; // a tick already in the past (a throttled background tab) is skipped, not played late
+      while (r.ei < r.ev.length && r.ev[r.ei].at <= k) { const e = r.ev[r.ei++]; if (live) playEv(e, time, r); }
+      if (live) {
+        if (k === 0) queue.push({ t: time, barStart: bar, chorus });
+        if (k % 12 === 0) queue.push({ t: time, bar, slot: k / 6 }); // every beat (slot = the eighth of the beat)
+      }
       g++;
     }
   }
@@ -220,11 +229,11 @@ export function mountSolo(ctx) {
       if (q.barStart === 0 && q.chorus === 0) fb('');
       barEls.forEach((c, k) => { c.classList.toggle('cur', k === q.barStart); if (k !== q.barStart) c.querySelectorAll('.fbeats i').forEach((i) => i.classList.remove('on')); });
       keepInView(q.barStart); paintChorus(q.chorus);
-    } else if (q.g !== undefined) {
-      const slot = q.g % PER, bar = Math.floor(q.g / PER) % NB;
+    } else if (q.slot !== undefined) {
+      const { slot, bar } = q;
       barEls[bar].querySelectorAll('.fbeats i').forEach((i, b) => i.classList.toggle('on', b <= slot >> 1));
       if (slot === 0 || slot === 4) paintAt(bar, slot);
-      if (slot % 2 === 0 && performance.now() - lastKey < 8000) markActive(); // a band left alone is not practice
+      if (performance.now() - lastKey < 8000) markActive(); // a band left alone is not practice
     }
   }
   function halt() {

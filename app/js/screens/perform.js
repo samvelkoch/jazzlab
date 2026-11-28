@@ -11,7 +11,7 @@ import { store, updateEx, markActive, idle } from '../store.js';
 import { noteName, midiToName, toMidi } from '../music/notes.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { patternBars, lickBars, patSpell, parseChord, barChords, iivPairs, lickKeyNotes } from '../music/forms.js';
-import { groove } from '../music/drums.js';
+import { groove } from '../music/beat.js';
 import { recordingToMidi } from '../music/export.js';
 import { rhythmAccuracy } from '../music/recording.js';
 import * as audio from '../music/audio.js';

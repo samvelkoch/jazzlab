@@ -8,7 +8,7 @@ import { toMidi, noteName } from '../music/notes.js';
 import { createKeyboard } from '../music/keyboard.js';
 import { patternRhythm } from '../music/rhythm.js';
 import * as audio from '../music/audio.js';
-import { groove } from '../music/drums.js';
+import { groove } from '../music/beat.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
 
 const PER = 8; // eighths per bar (4/4)

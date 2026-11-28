@@ -36,7 +36,7 @@ import { createKeyboard } from '../music/keyboard.js';
 import { createStaff } from '../music/staff.js';
 import { normalize } from '../music/exercise.js';
 import { patternBars, compBars, lickBars, melodyBarNotes, rhRoot, parseChord, patSpell, barChords, iivPairs, lickOverKey } from '../music/forms.js';
-import { groove } from '../music/drums.js';
+import { groove } from '../music/beat.js';
 import * as audio from '../music/audio.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
 import { decorateFunctions } from '../fnlabels.js';

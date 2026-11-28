@@ -1,25 +1,60 @@
 // The band (content/jam.json, jazzlab-jam/2): a light band loops over a form, the learner improvises on top.
 // Pure functions: no DOM, no audio, randomness only through the injected `rng` (testable in node: tests/jam.test.mjs).
-// Times are eighth slots of a 4/4 bar (t 0..7, d in eighths); notes never cross the bar line (t + d <= 8).
+// Layer grids: every layer of a style (drums, bass, comp, pad) has its own grid of slots per 4/4 bar: 8 (eighths), 12
+// (triplet eighths) or 16 (sixteenths); an event's t and d are in its layer's slots, t + d <= grid (nothing crosses the bar
+// line). `swing` (long-short eighths) applies to grid-8 layers only. The generated walking bass is always on grid 8.
+// Every note made here carries its `grid` and `at`, its onset in TICKS (48) per bar, swing included: the screens schedule
+// a bar as 48 ticks (an eighth = 6 ticks, a triplet eighth = 4, a sixteenth = 3; a swung off-beat eighth lands on tick 8
+// of its beat, the last triplet).
 import { parseChord, chordAt, barChords, fitDeg, leadPair } from './forms.js';
 import { scaleOf, scalePcs } from './scales.js';
+import { grooveBar, GRIDS } from './drums.js';
 
 const pcm = (m) => ((m % 12) + 12) % 12;
 export const BASS_LO = 33, BASS_HI = 52; // walking bass window (A1..E3)
 const pick = (arr, rng) => arr[Math.min(arr.length - 1, Math.floor(rng() * arr.length))];
 
-/** Style cells with a `pattern` get that pattern's single-degree events (chords inside a pattern are dropped). Throws on a
- *  missing pattern. Returns a copy of the style; every cell has `events`. */
-export function resolveStyle(style, patterns = {}) {
+// ---------- time inside a bar ----------
+export const TICKS = 48;
+/** The onset of slot t of a grid, in ticks of the bar (0..47). swing: a grid-8 off-beat eighth is played on the last
+ *  triplet of its beat (2/3 of the beat), as the band always swung; other grids ignore swing. */
+export function slotTick(t, grid = 8, swing = false) {
+  const per = TICKS / grid; // 6, 4 or 3 ticks a slot
+  if (grid === 8 && swing && t % 2 === 1) return (t - 1) * per + 8;
+  return t * per;
+}
+/** The same as a fraction of the bar (a grid-12 slot 3 = 1/4, a grid-16 slot 6 = 3/8). */
+export const slotFrac = (t, grid = 8, swing = false) => slotTick(t, grid, swing) / TICKS;
+
+/** The sound of the comp and the pad: a sampled voice when it has loaded, else the piano (C2 has only the piano; C3 adds
+ *  the sample sets). ready(name) = audio.voiceReady. Returns 'piano' | 'organ' | 'guitar' | 'vibes'. */
+export const COMP_VOICES = ['piano', 'organ', 'guitar', 'vibes'];
+export function voiceFor(name, ready = () => false) {
+  return COMP_VOICES.includes(name) && name !== 'piano' && ready(name) ? name : 'piano';
+}
+
+const gridOf = (g) => (g == null ? 8 : g);
+/** Style cells with a `pattern` get that pattern's single-degree events (chords inside a pattern are dropped; a pattern is
+ *  in eighths, so only a grid-8 bass may name one). With `grooves` (jam.grooves) the style's drum groove is attached as
+ *  `groove` (throws on a missing one). Throws on a missing pattern. Returns a copy of the style: every cell has `events`,
+ *  `grids` = { drums, bass, comp, pad } (default 8; a walking bass 8), `pad` = [] when the style has none. */
+export function resolveStyle(style, patterns = {}, grooves = null) {
+  const gs = style.grids || {};
+  const groove = grooves ? grooves[style.drums] : null;
+  if (grooves && !groove) throw new Error(`Jam style ${style.id}: no groove ${style.drums}`);
+  const grids = { drums: groove ? groove.grid : 8, bass: style.walk ? 8 : gridOf(gs.bass), comp: gridOf(gs.comp), pad: gridOf(gs.pad) };
+  Object.entries(grids).forEach(([k, g]) => { if (!GRIDS.includes(g)) throw new Error(`Jam style ${style.id}: ${k} grid ${g}`); });
   const bass = (style.bass || []).map((c, i) => {
     if (!c.pattern) return { id: c.id || `b${i}`, ...c, events: c.events || [] };
     const p = patterns[c.pattern];
     if (!p) throw new Error(`Jam style ${style.id}: no pattern ${c.pattern}`);
+    if (grids.bass !== 8) throw new Error(`Jam style ${style.id}: pattern ${c.pattern} on a grid-${grids.bass} bass`);
     const events = p.events.filter((e) => !Array.isArray(e.deg)).map((e) => ({ t: e.t, d: e.d || 1, deg: e.deg, ...(e.stac ? { stac: true } : {}) }));
     return { id: c.id || c.pattern, ...c, events };
   });
   const comp = (style.comp || []).map((c, i) => ({ id: c.id || `c${i}`, ...c, events: c.events || [] }));
-  return { ...style, bass, comp };
+  const pad = (style.pad || []).map((c, i) => ({ id: c.id || `p${i}`, ...c, events: c.events || [] }));
+  return { ...style, grids, bass, comp, pad, ...(groove ? { groove } : {}) };
 }
 
 /** The shell of a chord: 3rd + 7th (fitDeg of 4 and 10); a 6th chord (6, m6) takes its 6th instead of a ♭7. */
@@ -28,12 +63,13 @@ export function shellDegs(chord) {
   return [fitDeg(4, chord), o.includes(9) && !o.includes(10) ? 9 : fitDeg(10, chord)];
 }
 
-// split an event that crosses slot 4 of a two-chord bar: [t, 4) on the first chord, [4, t + d) on the second
-function splitAt4(evs, two) {
-  const out = [];
+// split an event that crosses the half bar (slot grid / 2) of a two-chord bar: [t, half) on the first chord, [half, t + d)
+// on the second; every event is cut at the bar line
+function splitHalf(evs, two, grid = 8) {
+  const half = grid / 2, out = [];
   evs.forEach((e) => {
-    const d = Math.max(1, Math.min(e.d || 1, 8 - e.t));
-    if (two && e.t < 4 && e.t + d > 4) { out.push({ ...e, d: 4 - e.t }); out.push({ ...e, t: 4, d: e.t + d - 4, split: true }); }
+    const d = Math.max(1, Math.min(e.d || 1, grid - e.t));
+    if (two && e.t < half && e.t + d > half) { out.push({ ...e, d: half - e.t }); out.push({ ...e, t: half, d: e.t + d - half, split: true }); }
     else out.push({ ...e, d });
   });
   return out.sort((a, b) => a.t - b.t);
@@ -113,13 +149,16 @@ function walkBar(barName, roots, N, rng) {
  * opts: chorus (0-based, opens the busier cells: level <= 1 + chorus, capped at 3), variety 'low' (always the first cell
  * of each layer, 4-bar blocks) | 'high' (random cells per 2-bar block, never the same cell twice in a row when there is
  * a choice), rng, prev (from the previous chorus: the shell pair, the walking bass's next root, the last cells).
- * Returns { bars: [{ notes: [{ t, d, m, v, stac, part }], bassCell, compCell, fill }], prev }.
+ * Returns { bars: [{ notes: [{ t, d, grid, at, m, v, stac, part: 'bass' | 'comp' | 'pad' }], bassCell, compCell, padCell,
+ * fill }], prev }. t, d in the part's grid; at = the onset in TICKS of the bar (slotTick, swing included).
  */
 export function makeChorus(style, bars, { chorus = 0, variety = 'low', rng = Math.random, prev = null } = {}) {
   const NB = bars.length, high = variety === 'high', B = high ? 2 : 4;
   const maxLevel = Math.min(3, 1 + chorus);
+  const grids = style.grids || { bass: 8, comp: 8, pad: 8 }, swing = !!style.swing;
+  const pads = style.pad || [];
   let pair = prev && prev.pair ? prev.pair : null;
-  let lastBass = prev ? prev.bassCell : null, lastComp = prev ? prev.compCell : null;
+  let lastBass = prev ? prev.bassCell : null, lastComp = prev ? prev.compCell : null, lastPad = prev ? prev.padCell : null;
   const choose = (cells, last) => {
     if (!cells.length) return null;
     if (!high) return 0;
@@ -135,54 +174,77 @@ export function makeChorus(style, bars, { chorus = 0, variety = 'low', rng = Mat
     const start = prev && prev.nextRoot != null && pcm(prev.nextRoot) === pc0 ? prev.nextRoot : 36 + pc0;
     plan = planRoots(bars, start);
   }
+  const note = (part, grid, e, m, v, stac = false) => ({ t: e.t, d: e.d, grid, at: slotTick(e.t, grid, swing), m, v, stac, part });
   const out = [];
-  let bassCell = null, compCell = null;
+  let bassCell = null, compCell = null, padCell = null;
   for (let k = 0; k < NB; k++) {
     if (k % B === 0) {
       bassCell = style.walk ? 'walk' : choose(style.bass, lastBass);
       compCell = choose(style.comp, lastComp);
+      padCell = choose(pads, lastPad);
       if (bassCell !== 'walk') lastBass = bassCell;
-      lastComp = compCell;
+      lastComp = compCell; lastPad = padCell;
     }
     const name = bars[k], two = barChords(name).length > 1;
     const notes = [];
     // bass
     if (style.walk) {
       const N = k + 1 < NB ? plan.roots[k + 1][0] : plan.next;
-      walkBar(name, plan.roots[k], N, rng).forEach((m, i) => notes.push({ t: i * 2, d: 2, m, v: i === 0 ? 0.55 : 0.45, stac: false, part: 'bass' }));
+      walkBar(name, plan.roots[k], N, rng).forEach((m, i) => notes.push(note('bass', 8, { t: i * 2, d: 2 }, m, i === 0 ? 0.55 : 0.45)));
     } else if (bassCell != null) {
-      const evs = splitAt4(style.bass[bassCell].events, two);
+      const g = grids.bass, half = g / 2;
+      const evs = splitHalf(style.bass[bassCell].events, two, g);
       // a two-chord bar: the first bass note on or after beat 3 is the second chord's root
-      const second = two ? evs.find((e) => e.t >= 4) : null;
+      const second = two ? evs.find((e) => e.t >= half) : null;
       evs.forEach((e) => {
-        const chord = parseChord(chordAt(name, e.t));
+        const chord = parseChord(chordAt(name, e.t >= half ? 4 : 0));
         const deg = e === second ? 0 : fitDeg(e.deg, chord);
-        notes.push({ t: e.t, d: e.d, m: 36 + chord.pc + deg, v: e.t === 0 ? 0.55 : 0.47, stac: !!e.stac, part: 'bass' });
+        notes.push(note('bass', g, e, 36 + chord.pc + deg, e.t === 0 ? 0.55 : 0.47, !!e.stac));
       });
     }
-    // comp: the voice-led shell, one pair per chord of the bar (kept moving even in a silent bar)
+    // comp and pad: the voice-led shell, one pair per chord of the bar (kept moving even in a silent bar); the pad holds
+    // the same shell, quiet, in the octave below middle C
     const pairs = barChords(name).map((c) => { const ch = parseChord(c); pair = leadPair(shellDegs(ch), ch, pair); return pair; });
-    if (compCell != null) {
-      const cell = style.comp[compCell], cb = k % (cell.bars || 1);
-      splitAt4(cell.events.filter((e) => (e.bar || 0) === cb), two).forEach((e) => {
-        const ms = pairs[two && e.t >= 4 ? 1 : 0].slice().sort((a, b) => a - b);
-        (e.note != null ? [ms[e.note]] : ms).forEach((m) => notes.push({ t: e.t, d: e.d, m, v: 0.32, stac: false, part: 'comp' }));
+    [['comp', style.comp, compCell, 0.32], ['pad', pads, padCell, 0.16]].forEach(([part, cells, ci, v]) => {
+      if (ci == null) return;
+      const cell = cells[ci], cb = k % (cell.bars || 1), g = grids[part];
+      splitHalf(cell.events.filter((e) => (e.bar || 0) === cb), two, g).forEach((e) => {
+        const ms = pairs[two && e.t >= g / 2 ? 1 : 0].slice().sort((a, b) => a - b);
+        (e.note != null ? [ms[e.note]] : ms).forEach((m) => notes.push(note(part, g, e, m, v)));
       });
-    }
+    });
     // drum fill: the last bar of the chorus; with high variety also the end of a 4-bar block, now and then
     const fill = k === NB - 1 || (high && k % 4 === 3 && rng() < 0.25);
-    notes.sort((a, b) => a.t - b.t || a.m - b.m);
-    out.push({ notes, bassCell, compCell, fill });
+    notes.sort((a, b) => a.at - b.at || a.m - b.m);
+    out.push({ notes, bassCell, compCell, padCell, fill });
   }
-  return { bars: out, prev: { pair, nextRoot: plan ? plan.next : null, bassCell: lastBass, compCell: lastComp } };
+  return { bars: out, prev: { pair, nextRoot: plan ? plan.next : null, bassCell: lastBass, compCell: lastComp, padCell: lastPad } };
 }
 
-/** Extra drum hits of a fill bar at an eighth slot: the second half of the bar only. Bossa: a rim click on the last three
- *  eighths; other styles: kick + hi-hat on the off-beats of beats 3 and 4. [{ kind, v }] (kind as audio.drum). */
+/** A latin groove (bossa, and any groove with `fill: "rim"`) fills with rim clicks. */
+const latin = (style) => style.drums === 'bossa' || !!(style.groove && style.groove.fill === 'rim');
+/** Extra drum hits of a fill bar at an eighth slot: the second half of the bar only. Latin: a rim click on the last three
+ *  eighths; other styles: kick + hi-hat on the off-beats of beats 3 and 4. [{ kind, v }] (kind as audio.drum). Fills stay
+ *  in eighths (grid 8, swung with the style). */
 export function fillHits(style, slot) {
   if (slot < 4) return [];
-  if (style.drums === 'bossa') return slot >= 5 ? [{ kind: 'rim', v: 0.7 }] : [];
+  if (latin(style)) return slot >= 5 ? [{ kind: 'rim', v: 0.7 }] : [];
   return slot % 2 ? [{ kind: 'kick', v: 0.45 }, { kind: 'hat', v: 0.6 }] : [];
+}
+
+/**
+ * Everything the band plays in one bar, on the bar's 48 ticks: the groove (style.groove, by the parity of barG), the fill
+ * (when bar.fill and opts.fill !== false) and the bar's notes. bar = one bar of makeChorus; barG = the bar counted from the
+ * start of the run. Returns [{ at, part: 'drums', kind, v } | { at, part: 'bass' | 'comp' | 'pad', m, v, len, stac }]
+ * sorted by at; len = the note's length as a fraction of the bar (d / grid). Velocities are unscaled (the screens apply
+ * drumGain and the volume).
+ */
+export function bandEvents(style, bar, barG, { fill = true, groove = true } = {}) {
+  const out = [], swing = !!style.swing;
+  if (groove && style.groove) grooveBar(style.groove, barG).forEach((x) => out.push({ at: slotTick(x.t, style.groove.grid, swing), part: 'drums', kind: x.kind, v: x.v }));
+  if (fill && bar && bar.fill) for (let s = 4; s < 8; s++) fillHits(style, s).forEach((x) => out.push({ at: slotTick(s, 8, swing), part: 'drums', kind: x.kind, v: x.v }));
+  if (bar) bar.notes.forEach((n) => out.push({ at: n.at, part: n.part, m: n.m, v: n.v, len: n.d / n.grid, stac: !!n.stac }));
+  return out.sort((a, b) => a.at - b.at);
 }
 
 /**

@@ -18,7 +18,7 @@ import { patternBars, parseChord, patSpell } from '../music/forms.js';
 import { paletteAt, scoreChorus, combine, checks, passed, coverage, makeCall, makeMotif, resolveCells, roleOf, gridIndex, gridTol, PER, APPROACH_E8 } from '../music/solo.js';
 import { renderRhythmNotation } from '../music/rhythmnote.js';
 import { gridDev, tols, rhythmAccuracy } from '../music/recording.js';
-import { groove } from '../music/drums.js';
+import { groove } from '../music/beat.js';
 import { recordingToMidi } from '../music/export.js';
 import * as audio from '../music/audio.js';
 import { onNote, midiState, sendNote, silence } from '../music/midi.js';
