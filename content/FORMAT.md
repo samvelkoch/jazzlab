@@ -544,17 +544,29 @@ The std track's `imp` (after `tunes`): `imp-s1` `std-key` (scales: F major on ba
 `std-answer` (motif 0.5), `imp-s2q` `std-ask` (two-bar cell), `imp-s3e` `std-end-third`. Glossary: `improvisation`, `palette`, `target-note`;
 reference article `content/wiki/improvisation.json`.
 
-## Jam (accompaniment): `content/jam.json` (`jazzlab-jam/1`)
+## The band: `content/jam.json` (`jazzlab-jam/2`)
+
+One screen «Бэнд», route `#/band` and `#/band/<formId>` (`app/js/screens/band.js`; the old `#/jam[/<formId>]` and
+`#/session[/<formId>]` redirect to it, on the «Один» / «С партнёром» tab). Text tabs «Один» (below: the band loops, you
+play alone; `screens/jam.js` mountSolo) and «С партнёром» (the jam session below; `screens/session.js` mountPartner).
+Form, style, tempo and volume are shared by both tabs. The style is picked from packs: pack tabs, the chosen pack's
+styles as a ruled list with their `does` line; a form opens on the pack of its default style. Switching tabs stops the
+band. Choices persist in the store under `band` (`{ form, style, vol, bpm: { [style]: n }, open, tab: 'solo' | 'partner',
+variety, mode, format, partner }`), seeded once from the old keys `jam` and `jamSession` (`seedBand` in `music/jam.js`).
+Spec `docs/specs/2026-11-28-usage-round-design.md` (part C).
+
+### Один (accompaniment)
 
 Free play: a light band (bass, shell chords, drums) loops over a form until Stop, the learner improvises with the right
-hand. Nothing is judged, recorded or written to progress. Route `#/jam` and `#/jam/<formId>`; screen `app/js/screens/jam.js`;
-generator `app/js/music/jam.js` (pure); spec `docs/specs/2026-11-21-accompaniment-design.md`.
+hand. Nothing is judged, recorded or written to progress. Generator `app/js/music/jam.js` (pure); spec
+`docs/specs/2026-11-21-accompaniment-design.md`.
 
 ```
-{ "forms": [ids of content/forms, in menu order],
+{ "packs": [ { "id", "title": {ru,en}, "styles": [style ids] } ],    // every style in exactly one pack
+  "forms": [ids of content/forms, in menu order],
   "melodies": { "<formId>": "<content/melodies id>" },                  // optional: the tune of a form, the jam session's head
   "simple": { "<formId>": { "palette": <as solo.palette> } },          // «одна гамма»; a form without one has only «по аккордам»
-  "styles": [ { "id", "title": {ru,en}, "tempo", "swing", "drums": "swing" | "straight" | "bossa", "drumGain", "walk",
+  "styles": [ { "id", "title": {ru,en}, "does": {ru,en} (one line: the feel and what the band plays), "tempo", "swing", "drums": "swing" | "straight" | "bossa", "drumGain", "walk",
                 "bass": [ { "id", "level": 1..3, "pattern": "<content/patterns id>" } | { "id", "level", "events": [{ "t", "d", "deg", "stac"? }] } ],
                 "comp": [ { "id", "level", "bars"?: 2, "events": [{ "t", "d", "bar"?: 0 | 1, "note"?: 0 | 1 }] } ] } ] }
 ```
@@ -573,14 +585,14 @@ generator `app/js/music/jam.js` (pure); spec `docs/specs/2026-11-21-accompanimen
 - Cells are chosen per block of 4 bars (variety «мало»: always the first cell of each layer) or 2 bars (variety «много»:
   random among the cells with `level <= 1 + chorus`, capped at 3, never the same cell twice in a row). A drum fill on the
   last bar of each chorus (and, with «много», now and then on the last bar of a 4-bar block).
-- Styles: `slow-blues`, `swing` (walking bass), `boogie`, `bossa`, `ballad`. Default style of a form: `bossa` for a bossa
-  form, `slow-blues` for a 12-bar form, else `swing`. Choices persist in the store under `jam`
-  (`{ style, form, vol, variety, mode, bpm: { [style]: n }, open }`; `open` = «Настройки» unfolded). Check: `node tests/jam.test.mjs`.
+- Styles: `slow-blues`, `swing` (walking bass), `boogie`, `bossa`, `ballad`; packs `blues` (slow-blues, boogie), `swing`
+  (swing, ballad), `bossa` (bossa). Default style of a form: `bossa` for a bossa form, `slow-blues` for a 12-bar form, else
+  `swing`. Style, form, variety and tempo change only while stopped. Check: `node tests/jam.test.mjs`.
 
-### Джем (jam session): `#/session`
+### С партнёром (jam session)
 
-The band of the accompaniment (same `jam.json` forms and styles) plus a partner, taking turns with the learner; nothing is
-judged or recorded. Route `#/session` and `#/session/<formId>`; screen `app/js/screens/session.js`; schedule and partner
+The band (same `jam.json` forms and styles) plus a partner, taking turns with the learner; nothing is
+judged or recorded. A change of form, style or tempo stops it. Screen body `app/js/screens/session.js`; schedule and partner
 notes `app/js/music/session.js` (pure, `tests/session.test.mjs`); spec `docs/specs/2026-11-22-jam-session-design.md`.
 
 - Formats: «Вопрос — ответ» (`qa`: 2 bars partner, 2 bars you), «Четвёрки» (`fours`: 4 bars each — partner, you, drums,
@@ -597,7 +609,7 @@ notes `app/js/music/session.js` (pure, `tests/session.test.mjs`); spec `docs/spe
   half a bar of rest.
 - Drum turn: the band's bass and chords rest; the style's groove goes on with fills from `fillHits` (the last bar a fill
   over the whole bar). During your turn the band keeps playing.
-- Choices persist in the store under `jamSession` (`{ form, style, vol, format, partner, bpm: { [style]: n }, open }`; the key `session` is the one-tap practice session).
+- The partner and the format persist in the band's store key `band` (above).
 
 ## Circle of fifths: `content/circle.json` (`jazzlab-circle/1`)
 
