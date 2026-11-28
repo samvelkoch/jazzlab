@@ -129,7 +129,7 @@ export function patternExercise(pattern, bars, opts = {}) {
     ...(comp && (comp.bars || 1) > 1 ? { rhythmBars: comp.bars } : {}),
     dyn: [{ bar: 0, mark: 'mf', level: 0.75 }],
     bars: out,
-    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/'
+    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/', trackItem: opts.trackItem || null
   };
 }
 
@@ -302,7 +302,7 @@ export function lickExercise(lick, chordName, pattern, opts = {}) {
     rhythm: null,
     dyn: [{ bar: 0, mark: 'mf', level: 0.75 }],
     bars,
-    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/', doneId: opts.doneId || null
+    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/', trackItem: opts.trackItem || null, doneId: opts.doneId || null
   };
 }
 
@@ -372,7 +372,7 @@ export function lickExerciseKey(lick, key, pattern, opts = {}) {
     rhythm: null,
     dyn: [{ bar: 0, mark: 'mf', level: 0.75 }],
     bars,
-    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/', doneId: opts.doneId || null
+    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/', trackItem: opts.trackItem || null, doneId: opts.doneId || null
   };
 }
 
@@ -445,6 +445,6 @@ export function melodyExercise(melody, [from, to], pattern, opts = {}) {
     rhythm: null,
     dyn: [{ bar: 0, mark: 'mf', level: 0.75 }],
     bars,
-    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/', doneId: opts.doneId || null, byEar: true
+    passAnyTempo: true, kicker: opts.kicker || null, back: opts.back || '#/', trackItem: opts.trackItem || null, doneId: opts.doneId || null, byEar: true
   };
 }

@@ -5,7 +5,7 @@
 // The card says the task in plain words (no note names, no "m3"): intervals are counted in steps (keys, black ones
 // too) with a mood word. A wrong answer is said big on the card; after the answer the keys show it (given note violet,
 // steps numbered, answer green) and the next question comes after a visible countdown, or after a reveal on Next.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
 import { t, L, getLang } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -40,7 +40,7 @@ export function renderEarRel(root, { track, itemId, item, back }) {
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('earUpper')}`), h('span.title', null, L(item.title))),
-    h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const prog = h('span.erround'), dots = earDots(N), pills = h('div.erpills');
   const cardEl = h('div.dcard'), card = earCard(cardEl);
   const summary = h('div.dsummary');

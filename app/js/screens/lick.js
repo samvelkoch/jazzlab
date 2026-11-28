@@ -10,7 +10,7 @@
 // notes stage (name + finger), the roll's row labels (desktop) and a wrong key («Нужна ми♭: чёрная, на 2 клавиши левее»)
 // name the note in the lick's own spelling, without the octave. With names 'off' the keys are shown by finger number, black
 // or white, and left or right of the one you pressed.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode, nameInText } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -89,7 +89,7 @@ export function renderLick(root, { track, itemId, item, lick, pattern, form: for
       h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('lickUpper')}`),
       h('span.title', null, item.title || L(lick.title))),
     h('div.grow'), stages, h('div.grow'),
-    sessionChip(itemId), midiChip(), themeButton());
+    nextLink(itemId), midiChip(), themeButton());
 
   const title = h('h2'), sub = h('p.lqsub');
   const dotsLabel = h('span'), dots = h('div.lqdots', { role: 'img' }, dotsLabel, ...Array.from({ length: NEED }, () => h('i')));

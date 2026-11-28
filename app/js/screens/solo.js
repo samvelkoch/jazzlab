@@ -6,7 +6,7 @@
 // performance (store 'recordings', kind 'solo'), with listen back / MIDI download / delete.
 // With solo.rhythm (rhythm cells) the screen starts with a tap step: the cell in notation, tapped on one key (any key), then
 // the solo; the solo run is scored for `rhythm` too. With solo.call + solo.motif the band plays a one-bar motif to repeat / vary.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -49,7 +49,7 @@ export function renderSolo(root, { track, itemId, item, solo, form, pattern, rhy
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('soloUpper')}`), h('span.title', null, L(item.title || solo.title))),
-    h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const fbEl = h('span.fb', { 'aria-live': 'polite' });
   const chorusEl = h('span.barno');
   const palEl = h('div.solopal');

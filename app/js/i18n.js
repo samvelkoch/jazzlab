@@ -28,7 +28,7 @@ const DICT = {
     tempoHint: 'Играй вместе с подсветкой', tempoGoal: 'цель', countInLabel: 'Отсчёт', loopOn: 'По кругу (до «Стоп»)', gapBar: 'Пустой такт между кругами', again: 'Снова',
     wrongNote: 'не та нота', loopDone: 'круг пройден', allDone: 'Готово!', noErrors: 'без ошибок',
     early: 'рано', late: 'поздно', even: 'ровно', ms: 'мс', result: 'Итог', evenPct: 'ровно',
-    reviewPassedIn: 'Повтор засчитан · следующий через {n} дн.', reviewDueHint: 'Пора повторить: сыграй по памяти', sessionFinish: 'Готово ✓',
+    reviewPassedIn: 'Повтор засчитан · следующий через {n} дн.', reviewDueHint: 'Пора повторить: сыграй по памяти',
     stageDone: 'Этап пройден', bar: 'Такт', of: 'из', rest: 'пауза',
     loadError: 'Не удалось загрузить упражнение', notFound: 'Такого упражнения пока нет',
     rMode: 'Режим', rLearn: 'Учить', rPractice: 'Тренировать',
@@ -68,7 +68,7 @@ const DICT = {
     sylSystem: 'Слоги ритма', syl_food: 'ко-фе', syl_kodaly: 'Kodály', syl_takadimi: 'Takadimi', syl_scat: 'Скэт',
     planned: 'В плане', min: 'мин', h: 'ч',
     // tracks, session, reviews
-    riffs: 'Риффы', nextW: 'Дальше', startSession: 'Начать', continueSession: 'Продолжить занятие', endSession: 'Закончить занятие',
+    riffs: 'Риффы', nextW: 'Дальше',
     nothingToday: 'На сегодня всё. Сыграй блюз для души.', reviewW: 'повтор', nextReview: 'повтор', inProgress: 'начато',
     kind_drill: 'Дрил', kind_pattern: 'Левая рука', kind_comp: 'Аккомпанемент', kind_exercise: 'Упражнение', kind_form: 'Форма', itemsDone: 'элементов', longTermW: 'в долгой памяти', trackGoal: 'Цель главы',
     stagesW: 'этапов', bestStreak: 'подряд', sec: 'с', again: 'Ещё раз',
@@ -234,7 +234,7 @@ const DICT = {
     fvNoErr: 'Форма пройдена без ошибок', fvErrs: 'Ошибок: {n}', fvNotesPassed: 'Этап «Ноты» пройден. Теперь то же самое в темпе.',
     fvNotesMore: 'Можно ошибиться {s}. Пройди форму ещё раз.', fvToTempo: 'Дальше: в темпе', fvAgain: 'Ещё раз',
     fPlayHintBoth: 'Играй обеими руками: левую и правую, звучат только барабаны', fPlayHintScreenBoth: 'Без пианино: обе руки звучат как подсказка, нажимай на экране', fListenHintBoth: 'Обе руки звучат сами: слушай и смотри на клавиши', bothHandsChip: 'Две руки',
-    budgetW: 'Время занятия', dueElsewhere: 'Ещё к повтору', recordedW: 'записано',
+    dueElsewhere: 'Ещё к повтору', recordedW: 'записано',
     perfMelody: 'Мелодия', melEchoMeta: 'эхо {n}/{m}', skMelody: 'Фразы мелодии',
     // perform
     kind_perform: 'Выступление', perfUpper: 'ВЫСТУПЛЕНИЕ', perfEnding: 'Концовка', perfLeft: 'Левая', perfRight: 'Правая', perfOwn: 'или что хочешь',
@@ -323,8 +323,10 @@ const DICT = {
     sessHintSession: 'Целая сессия: тема, соло партнёра, твоё соло, четвёрки и конец. Около {n} минут.'
     // the home screen «Путь» (track.js): the poster and the steps
     , pTab_path: 'Путь', pTab_all: 'Все упражнения', pTab_prog: 'Прогресс', pTabsAria: 'Главный экран',
-    pToday: 'Урок на сегодня', pMixReview: 'повторить', pMixNew: 'новое', pMinW: 'минута|минуты|минут',
-    pStart: 'Начать', pContinue: 'Продолжить', pNext: 'Дальше: «{t}»', pFirstReview: 'Сначала повторить: «{t}»', pFirstDiag: 'Сначала замер: «{t}»',
+    pToday: 'Что дальше', pStart: 'Начать', pContinue: 'Продолжить', pStepOf: 'шаг {k} из {n}', pStoppedAt: 'Остановился на этапе «{s}»',
+    pReviewEarly: 'повтор заранее', pUpNext: 'Дальше по пути',
+    // the end panel after a judged result (ui.js endPanel)
+    endPassed: 'Засчитано', endNotYet: 'Пока не засчитано', endAgain: 'Ещё раз', endNext: 'Дальше', endHome: 'На главную',
     pDoneOf: 'Сделано {x} из {y}', pAllDone: 'путь пройден', pStepAria: 'Ступень {k} из {n}', pOf: '{k} из {n}',
     pExW: 'упражнение|упражнения|упражнений', pOpenAnyway: 'Всё равно открыть', pWhy: 'Зачем', pConcert: 'Концерт', pNewWord: 'Новое слово', pListen: 'Послушать',
     pPassed: 'сдано', pReview: 'повторить', pJam: 'Играть для удовольствия',
@@ -369,7 +371,7 @@ const DICT = {
     tempoHint: 'Play along with the highlight', tempoGoal: 'goal', countInLabel: 'Count-in', loopOn: 'Loop (until Stop)', gapBar: 'Empty bar between loops', again: 'Again',
     wrongNote: 'wrong note', loopDone: 'loop complete', allDone: 'Done!', noErrors: 'no mistakes',
     early: 'early', late: 'late', even: 'on time', ms: 'ms', result: 'Result', evenPct: 'on time',
-    reviewPassedIn: 'Review passed · next in {n} d', reviewDueHint: 'Review due: play it by heart', sessionFinish: 'Finish ✓',
+    reviewPassedIn: 'Review passed · next in {n} d', reviewDueHint: 'Review due: play it by heart',
     stageDone: 'Stage complete', bar: 'Bar', of: 'of', rest: 'rest',
     loadError: 'Could not load the exercise', notFound: 'This exercise is not here yet',
     rMode: 'Mode', rLearn: 'Learn', rPractice: 'Practice',
@@ -408,7 +410,7 @@ const DICT = {
     cleanW: 'clean', roundClean: 'Clean round!', loopPlay: 'Loop',
     sylSystem: 'Rhythm syllables', syl_food: 'cof-fee', syl_kodaly: 'Kodály', syl_takadimi: 'Takadimi', syl_scat: 'Scat',
     planned: 'Planned', min: 'min', h: 'h',
-    riffs: 'Riffs', nextW: 'Next', startSession: 'Start', continueSession: 'Continue session', endSession: 'End session',
+    riffs: 'Riffs', nextW: 'Next',
     nothingToday: 'Nothing due today. Play a blues for fun.', reviewW: 'review', nextReview: 'review', inProgress: 'started',
     kind_drill: 'Drill', kind_pattern: 'Left hand', kind_comp: 'Comping', kind_exercise: 'Exercise', kind_form: 'Form', itemsDone: 'items', longTermW: 'in long-term memory', trackGoal: 'Chapter goal',
     stagesW: 'stages', bestStreak: 'in a row', sec: 's', again: 'Again',
@@ -568,7 +570,7 @@ const DICT = {
     fvNoErr: 'The whole form without a mistake', fvErrs: 'Slips: {n}', fvNotesPassed: 'Stage «Notes» passed. Now the same in tempo.',
     fvNotesMore: 'Up to {s} allowed. Walk the form once more.', fvToTempo: 'Next: in tempo', fvAgain: 'Once more',
     fPlayHintBoth: 'Play both hands, left and right; only the drums play along', fPlayHintScreenBoth: 'No piano: both hands sound as a guide, tap on screen', fListenHintBoth: 'Both hands play themselves: listen and watch the keys', bothHandsChip: 'Both hands',
-    budgetW: 'Session length', dueElsewhere: 'Also due for review', recordedW: 'recorded',
+    dueElsewhere: 'Also due for review', recordedW: 'recorded',
     perfMelody: 'Melody', melEchoMeta: 'echo {n}/{m}', skMelody: 'Melody phrases',
     // perform
     kind_perform: 'Performance', perfUpper: 'PERFORMANCE', perfEnding: 'Ending', perfLeft: 'Left', perfRight: 'Right', perfOwn: 'or whatever you like',
@@ -657,8 +659,10 @@ const DICT = {
     sessHintSession: 'A whole session: the head, the partner\'s solo, your solo, fours and the ending. About {n} minutes.'
     // the home screen «Path» (track.js): the poster and the steps
     , pTab_path: 'Path', pTab_all: 'All exercises', pTab_prog: 'Progress', pTabsAria: 'Home screen',
-    pToday: 'Today\'s lesson', pMixReview: 'to review', pMixNew: 'new', pMinW: 'minute|minutes',
-    pStart: 'Start', pContinue: 'Continue', pNext: 'Next: «{t}»', pFirstReview: 'First a review: «{t}»', pFirstDiag: 'First a check-up: «{t}»',
+    pToday: 'What next', pStart: 'Start', pContinue: 'Continue', pStepOf: 'step {k} of {n}', pStoppedAt: 'You stopped at the «{s}» stage',
+    pReviewEarly: 'early review', pUpNext: 'Next on the path',
+    // the end panel after a judged result (ui.js endPanel)
+    endPassed: 'Passed', endNotYet: 'Not passed yet', endAgain: 'Again', endNext: 'Next', endHome: 'Home',
     pDoneOf: 'Done {x} of {y}', pAllDone: 'path complete', pStepAria: 'Step {k} of {n}', pOf: '{k} of {n}',
     pExW: 'exercise|exercises', pOpenAnyway: 'Open anyway', pWhy: 'Why', pConcert: 'Concert', pNewWord: 'New word', pListen: 'Listen',
     pPassed: 'passed', pReview: 'review', pJam: 'Play for fun',

@@ -1,6 +1,6 @@
 // Drill screen: keyboard geography without a staff. A big prompt ("Play: Bb", "All F", "A fifth up from G",
 // "Play C7"), the piano (or the on-screen keyboard) answers, we count accuracy and time per task.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -46,7 +46,7 @@ export function renderDrill(root, { track, itemId, item, back }) {
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('drillUpper')}`), h('span.title', null, L(item.title))),
-    h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const prog = h('span.barno'), timer = h('span.dtimer'), fbEl = h('span.fb', { 'aria-live': 'polite' });
   const promptK = h('span.kicker'), promptB = h('b.dprompt'), promptS = h('span.dsub');
   const card = h('div.dcard', null, promptK, promptB, promptS);

@@ -5,7 +5,7 @@
 //   Chords  8 chords (major / minor / dominant 7th), answered with buttons    -> chordAcc
 // The result is saved to store 'diag' (newest first) and compared with the previous and the first one.
 // No pass, no review: the item is "done" after the first check-up and comes back to "Today" after `every` days.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { nameMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -66,7 +66,7 @@ export function renderDiag(root, { track, itemId, item, back }) {
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('diagUpper')}`), h('span.title', null, L(item.title))),
-    h('div.grow'), sessionChip(itemId), midiChip(), themeButton());
+    h('div.grow'), nextLink(itemId), midiChip(), themeButton());
   const strip = h('div.diagstrip', { 'aria-hidden': 'true' }, ...PARTS.map(() => h('i')));
   const prog = h('span.barno'), subprog = h('span.dtimer'), fbEl = h('span.fb', { 'aria-live': 'polite' });
   const promptK = h('span.kicker'), promptB = h('b.dprompt'), promptS = h('span.dsub');

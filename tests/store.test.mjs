@@ -1,6 +1,6 @@
 // Spaced review schedule. Run: node tests/store.test.mjs (no localStorage in node: the store falls back to memory)
 import assert from 'node:assert/strict';
-import { scheduleReview, dueReviews, reviews, isDone, itemDone } from '../app/js/store.js';
+import { scheduleReview, dueReviews, reviews, isDone, itemDone, noteOpened, unfinishedId, firstContinueToday, noteContinue } from '../app/js/store.js';
 import { freshItems } from '../app/js/queue.js';
 import { parsePattern, patternRhythm, lenToken } from '../app/js/music/rhythm.js';
 
@@ -48,4 +48,21 @@ assert.throws(() => parsePattern('4~'), /Bad rhythm token/);
 assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(lenToken), ['8', '4', '4.', '2', '4.~4', '2.', '2.~8', '2~2']);
 [1, 2, 3, 4, 5, 6, 7, 8].forEach((d) => assert.equal(parsePattern(lenToken(d))[0].d, d));
 assert.deepEqual(patternRhythm('4. 4.~4').onsets.map((o) => [o.slot, o.len]), [[0, 3], [3, 5]]);
-console.log('ok: store + queue + rhythm');
+
+// «left unfinished»: the last opened item not passed; a passed one does not move it; passing it clears it
+const passedIds = new Set();
+const passedFn = (id) => passedIds.has(id);
+assert.equal(unfinishedId(passedFn), null);
+noteOpened('u1', false); assert.equal(unfinishedId(passedFn), 'u1');
+noteOpened('u2', true); assert.equal(unfinishedId(passedFn), 'u1', 'opening a passed item keeps the pointer');
+noteOpened('u3', false); assert.equal(unfinishedId(passedFn), 'u3', 'another item moves it');
+passedIds.add('u3'); assert.equal(unfinishedId(passedFn), null, 'passing the item clears it');
+passedIds.delete('u3'); assert.equal(unfinishedId(passedFn), null, 'cleared for good');
+// the first «Продолжить» of a calendar day (the day starts at 04:00)
+const at = (d, hh) => new Date(2026, 10, d, hh);
+assert.equal(firstContinueToday(at(28, 10)), true);
+noteContinue(at(28, 10));
+assert.equal(firstContinueToday(at(28, 22)), false);
+assert.equal(firstContinueToday(at(29, 2)), false, '02:00 still belongs to the day before');
+assert.equal(firstContinueToday(at(29, 9)), true);
+console.log('ok: store + queue + rhythm + home pointer');

@@ -1,5 +1,5 @@
 // Exercise screen: stages Rhythm (tap the rhythm on one key) → Notes (wait mode) → In tempo → By heart.
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, endPanelFor, trackFootH } from '../ui.js';
 import { t, L } from '../i18n.js';
 import { nameMode, storedMode } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -67,7 +67,7 @@ export function renderExercise(root, { ex, rerender }) {
       h('span.kicker', null, ex.kicker ? L(ex.kicker) : `${t('stepUpper')} ${ex.step} · ${t('exerciseUpper')} ${ex.number}`),
       h('span.title', null, markTerms(L(ex.title)))),
     h('div.grow'), stages, h('div.grow'),
-    sessionChip(rid), midiChip(), settingsPanel, themeButton());
+    ex.trackItem ? nextLink(ex.trackItem) : null, midiChip(), settingsPanel, themeButton());
 
   const fbEl = h('span.fb', { 'aria-live': 'polite' });
   const barEl = h('span.barno');
@@ -264,6 +264,20 @@ export function renderExercise(root, { ex, rerender }) {
   let timer = 0, raf = 0, nextIdx = 0, beatTime = 0, queue = [];
   const swingOff = () => { const beat = 60 / st.bpm; return st.swing ? beat * 2 / 3 : beat / 2; };
   let range = [0, N], loopsLeft = 1, looping = false, schedPass = null, passes = { n: 0, clean: 0, last: '' };
+  // the end panel (ui.js): only the exercise that passes a track item judges it, «by heart»; a run's verdict is shown
+  // when the run stops (a loop is never covered while it plays). A miss on an item already passed (and not due) is practice.
+  const judges = !!ex.trackItem && (!!ex.doneId || ex.id === ex.trackItem);
+  const itemPassed = () => (ex.doneId ? !!exProgress(ex.doneId).stages.done : !!exProgress(ex.id).stages.memory);
+  let verdict = null, dueRun = false;
+  const judgeMemory = (ok, html) => {
+    if (!judges || st.stage !== 'memory' || (verdict && verdict.passed)) return;
+    if (ok || !itemPassed() || dueRun) verdict = { passed: ok, html };
+  };
+  function showVerdict() {
+    if (!verdict) return;
+    const v = verdict; verdict = null;
+    endPanelFor(ex.trackItem, { passed: v.passed, resultHtml: v.html, title: L(ex.title), onAgain: () => primary.focus() });
+  }
   const newPass = () => ({ ok: 0, meh: 0, miss: 0, bad: 0, sum: 0, abs: 0, n: 0 });
   /** opts: { a, b } = step range, loops = repeats of it. "Start" (not "Listen") loops until Stop when settings.loop is on. */
   function play(scored, opts = {}) {
@@ -272,6 +286,7 @@ export function renderExercise(root, { ex, rerender }) {
     st.playing = true; st.listenOnly = !scored; st.scored = scored && midiOn();
     range = [opts.a ?? 0, opts.b ?? N]; loopsLeft = opts.loops || 1;
     looping = scored && settings.loop && !opts.loops; passes = { n: 0, clean: 0, last: '' };
+    verdict = null; dueRun = wasDue;
     screen.classList.add('playing');
     paintPrimary();
     nextIdx = range[0]; const beat = 60 / st.bpm; let t0 = audio.now() + 0.12;
@@ -327,10 +342,11 @@ export function renderExercise(root, { ex, rerender }) {
         const msg = markStage(st.stage) || (first ? `<span class="ok">${ICON.check} ${t('stageDone')}</span>` : '');
         if (first) paintStages();
         if (msg) html = msg + ' · ' + html;
+        if (st.stage === 'memory') judgeMemory(true, html);
       }
       // ...and below the target the +4 bpm nudge is still offered (a suggestion when passAnyTempo is on)
       if (st.bpm < ex.tempo.target) { setBpm(Math.min(ex.tempo.target, st.bpm + 4)); html += ` · ♩ → ${st.bpm}`; }
-    } else if (st.hands === 'both') memoryFailed();
+    } else if (st.hands === 'both') { memoryFailed(); judgeMemory(false, html); }
     passes.last = html; fb(html);
   }
   function tick() {
@@ -358,6 +374,7 @@ export function renderExercise(root, { ex, rerender }) {
     looping = false; schedPass = null;
     st.listenOnly = false; st.scored = false;
     idle(); paintPrimary();
+    showVerdict();
   }
 
   // ---------- MIDI scoring ----------
@@ -449,7 +466,7 @@ export function renderExercise(root, { ex, rerender }) {
         // below the target the +4 bpm nudge is still offered (a suggestion when it passes anyway)
         if (st.bpm < ex.tempo.target) { setBpm(Math.min(ex.tempo.target, st.bpm + 4)); html += ` · ♩ → ${st.bpm}`; }
         if (passed) { fb(html); complete(st.stage); return; }
-      } else if (fullRun && st.hands === 'both') memoryFailed();
+      } else if (fullRun && st.hands === 'both') { memoryFailed(); judgeMemory(false, html); }
     } else if (msg) html += ' · ' + msg;
     fb(html);
   }
@@ -479,6 +496,7 @@ export function renderExercise(root, { ex, rerender }) {
     setStage(st.stage); // repaint stage marks
     fb((msg ? `${msg} · ` : '') + summary + (stage === 'rhythm' ? ` · <b>${t('nowNotes')} →</b>` : ''));
     if (stage === 'rhythm') rs.say(`<span class="ok">${ICON.check} ${t('stageDone')}</span> · <b>${t('nowNotes')} →</b>`);
+    if (stage === 'memory') { judgeMemory(true, summary); if (!st.playing) showVerdict(); }
   }
 
   // ---------- export ----------

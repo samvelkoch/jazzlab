@@ -26,7 +26,7 @@
 // Staff (footer switch «Ноты: вкл / выкл», settings.formStaffRh / formStaffLh, on by default for a right-hand part, off for a
 // left-hand pattern alone and comping): the bar that sounds and the next one on a staff, drawn from the same per-bar notes as
 // the strip (music/formview.js staffBars), with your hands only; a phone shows one staff (the right hand when there is one).
-import { h, ICON, themeButton, midiChip, sessionChip, trackFootH } from '../ui.js';
+import { h, ICON, themeButton, midiChip, nextLink, trackFootH } from '../ui.js';
 import { t, L, plural, getLang } from '../i18n.js';
 import { nameMode, nameInText } from '../music/names.js';
 import { markTerms } from '../glossary.js';
@@ -93,7 +93,7 @@ export function renderForm(root, { track, itemId, item, form, pattern, lick, lic
   const header = h('header.top', null,
     h('a.iconbtn', { href: back, 'aria-label': t('back'), title: t('back'), html: ICON.back }),
     h('div.titles', null, h('span.kicker', null, `${L(track.title).toUpperCase()} · ${t('formUpper')}`), h('span.title', null, L(item.title || form.title))),
-    h('div.grow'), stages, h('div.grow'), sessionChip(itemId), h('span.chordchip', null, (two ? t('bothHandsChip') + ' · ' : '') + (comp ? L(pattern.title) : mel ? L(mel.title) : kl ? (kl.length > 1 ? t('qaChip') : L(kl[0].title)) : rh ? (pair ? t('qaChip') : L(rhLicks[0].title)) : L(pattern.title))), midiChip(), themeButton());
+    h('div.grow'), stages, h('div.grow'), nextLink(itemId), h('span.chordchip', null, (two ? t('bothHandsChip') + ' · ' : '') + (comp ? L(pattern.title) : mel ? L(mel.title) : kl ? (kl.length > 1 ? t('qaChip') : L(kl[0].title)) : rh ? (pair ? t('qaChip') : L(rhLicks[0].title)) : L(pattern.title))), midiChip(), themeButton());
   const fbEl = h('span.fb', { 'aria-live': 'polite' });
   const chorusEl = h('span.barno'), streakEl = h('div.loops', { 'aria-label': t('cleanChoruses') });
   const cells = bars.map((c, k) => {

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { freshItems, learningOrder, budgetLimits, BUDGETS } from '../app/js/queue.js';
+import { freshItems, learningOrder } from '../app/js/queue.js';
 import { itemDone } from '../app/js/store.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -53,12 +53,6 @@ assert.equal(order[order.length - 1], 'perf-blues');
 assert.deepEqual(freshItems(order, blues.items, doneTo(before), 1), [], 'recorded: not offered again, the path is done');
 assert.equal(freshItems(order, blues.items, doneTo(before.filter((id) => id !== 'imp-b4')), 1)[0], 'imp-b4', 'recorded, one item left: the path goes on to it');
 
-// the session budget
-assert.deepEqual(budgetLimits(10), { reviews: 3, fresh: 1 });
-assert.deepEqual(budgetLimits(20), { reviews: 4, fresh: 2 });
-assert.deepEqual(budgetLimits(40), { reviews: 6, fresh: 3 });
-assert.deepEqual(budgetLimits(undefined), BUDGETS[20], 'default 20 minutes');
-assert.deepEqual(budgetLimits(15), BUDGETS[20]);
 
 // the both-hands form items reuse existing material
 const bossa = read('content/tracks/bossa.json'), std = read('content/tracks/std.json');
@@ -73,4 +67,4 @@ const both = { ...blues.items, ...bossa.items, ...std.items };
 });
 assert.deepEqual([std.items['form-2h-std'].form, std.items['form-2h-std'].pattern, std.items['form-2h-std'].melody],
   [std.items['form-mel-std'].form, std.items['form-mel-std'].pattern, std.items['form-mel-std'].melody]);
-console.log('ok: tracks (path, queue, budget, both hands)');
+console.log('ok: tracks (path, queue, both hands)');

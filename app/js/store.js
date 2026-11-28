@@ -88,25 +88,22 @@ export function dueReviews(now = new Date()) {
 /** "In long-term memory" = interval of 14 days or more. */
 export const longTerm = (r) => !!(r && r.interval >= 14);
 
-// ---- one-tap session: a queue of item ids to go through, one per track ----
-// session = { ids: [...], at: index, started: ISO }. The blues keeps the original key 'session'; other tracks use
-// 'session:<track>', so starting the bossa session does not end the blues one (item ids are unique across tracks).
-const sessKey = (track) => (!track || track === 'blues' ? 'session' : 'session:' + track);
-export function session(track) { return store.get(sessKey(track), null); }
-export function startSession(ids, track) { const s = { ids, at: 0, started: new Date().toISOString() }; store.set(sessKey(track), s); return s; }
-export function endSession(track) { store.set(sessKey(track), null); }
-/** Next item after the given one (or the first not yet reached); null when the queue is finished. */
-export function sessionNext(afterId, track) {
-  const s = session(track); if (!s || !s.ids.length) return null;
-  const k = afterId ? s.ids.indexOf(afterId) : -1;
-  const at = k >= 0 ? k + 1 : s.at;
-  if (at >= s.ids.length) return null;
-  return { id: s.ids[at], at, total: s.ids.length };
+// ---- «left unfinished» and the day's first «Продолжить» (the home's target, queue.js homeTarget) ----
+// 'unfinished' = the id of the last opened track item that was not passed. Opening another not-passed item moves it;
+// a passed item does not count (the pointer is read through `isDone`, so passing the item clears it).
+// 'homeDay' = the day key (days.js, the day starts at 04:00) of the last «Продолжить» pressed on the home.
+/** An item screen opened: `passed` = the item is already done (then the pointer stays where it is). */
+export function noteOpened(id, passed) { if (id && !passed) store.set('unfinished', id); }
+/** The unfinished item, or null; a pointer to an item that has been passed meanwhile is cleared. */
+export function unfinishedId(isDone) {
+  const id = store.get('unfinished', null);
+  if (!id) return null;
+  if (isDone(id)) { store.set('unfinished', null); return null; }
+  return id;
 }
-export function sessionAdvance(id, track) {
-  const s = session(track); if (!s) return;
-  const k = s.ids.indexOf(id); if (k >= 0) { s.at = Math.max(s.at, k + 1); store.set(sessKey(track), s); }
-}
+/** True until «Продолжить» has been pressed on the home this calendar day. */
+export const firstContinueToday = (now = new Date()) => store.get('homeDay', null) !== dayKey(now);
+export function noteContinue(now = new Date()) { store.set('homeDay', dayKey(now)); }
 
 // ---- timing offset (timing.js): settings.latencyMs, ms subtracted from every input time ----
 export const latencyMs = () => clampLatency(store.get('settings', {}).latencyMs);
