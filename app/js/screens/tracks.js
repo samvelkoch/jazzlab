@@ -81,7 +81,8 @@ export function renderTracks(root, { cat }) {
   const kbEl = h('div');
   const palLine = h('p.trpal.muted');
   const kbPanel = h('section.panel.kbpanel.trkb', null, kbEl, palLine);
-  const playerCol = h('section.trplayer', null, video, info, kbPanel);
+  // the video and the track's lines: side by side when there is room, the lines under the video otherwise (flex-wrap)
+  const playerCol = h('section.trplayer', null, h('div.trtop', null, video, info), kbPanel);
 
   // ---------- catalog ----------
   const packTabs = h('div.seg.big.trpacks', { role: 'group', 'aria-label': t('trPacks') });
@@ -89,7 +90,9 @@ export function renderTracks(root, { cat }) {
   const count = h('p.trcount.cap');
   const list = h('ul.trlist');
   const note = h('p.trnote.muted', null, t('trNote'));
-  const catCol = h('section.trcat', null, packTabs, keyTabs, count, list, note);
+  // the list (and the note under it) scrolls inside its own box; the screen itself does not scroll (phone: it does)
+  const scroller = h('div.trscroll', null, list, note);
+  const catCol = h('section.trcat', null, packTabs, keyTabs, count, scroller);
 
   const screen = h('div.trscreen', null, header, h('main.trmain', null, playerCol, catCol));
   root.replaceChildren(screen);
@@ -239,6 +242,12 @@ export function renderTracks(root, { cat }) {
   const offNote = onNote((e) => { kb.down(e.note, e.type === 'on'); if (e.type === 'on') markActive(); });
 
   paintPacks(); paintKeys(); paintList(); paintInfo(); paintSpeeds(); paintKeyboard(); paintPlaceholder();
+  // a remembered track: its row in view inside the list (the box scrolls, not the page)
+  const row0 = cur && list.querySelector(`.trrow[data-id="${CSS.escape(cur.id)}"]`);
+  if (row0) requestAnimationFrame(() => {
+    const top = row0.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    if (scroller.scrollHeight > scroller.clientHeight) scroller.scrollTop = Math.max(0, top - 8);
+  });
 
   return () => {
     gone = true;

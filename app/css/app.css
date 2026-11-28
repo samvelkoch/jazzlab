@@ -2025,19 +2025,23 @@ main.circlemain { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; displ
 /* ---------- «Минусовки» (tracks.js): YouTube backing tracks ----------
    The player block (the video, the track's lines, speed · favourite · YouTube link, the keyboard) and the catalog (pack
    tabs, key tabs, ruled rows). YouTube's rules: the video box is 16:9 and never below 200×200, nothing sits over it.
-   No yellow except the keyboard's «дом» key; the playing row is the ink «selected» state. Desktop / iPad landscape:
-   two columns, the catalog scrolls inside its column; phone: one column. */
-.trscreen { min-height: 100dvh; display: flex; flex-direction: column; }
-main.trmain { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px;
-  padding: 16px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left)); }
+   No yellow except the keyboard's «дом» key; the playing row is the ink «selected» state.
+   Above 640px the screen is a fixed-height app (no page scroll): the video capped at 36% of the window height (width
+   from 16:9), the track's lines beside it when there is room, under it otherwise; the keyboard always whole; the catalog
+   fills the rest and its list scrolls inside its own box. 900px and up: player + keyboard left, catalog right.
+   Phone: one column, the page scrolls, the video at most 45% of the window height. */
+.trscreen { --trcap: 36dvh; min-height: 100dvh; display: flex; flex-direction: column; }
+main.trmain { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px;
+  padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
 .trplayer, .trcat { min-width: 0; }
-.trvideo { position: relative; width: 100%; aspect-ratio: 16 / 9; min-width: 200px; min-height: 200px; background: var(--sub); }
+.trtop { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 20px; }
+.trvideo { position: relative; flex: none; width: min(100%, calc(var(--trcap) * 16 / 9)); aspect-ratio: 16 / 9; min-width: 200px; min-height: 200px; background: var(--sub); }
 .trvideo > iframe, .trvideo > div { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .trph { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; padding: 20px 24px; border: 2px solid var(--fg); }
 .trphtext { margin: 0; font: 800 var(--t-d2)/.95 var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
 .trphhint { font-size: 15px; }
 .trphtext:empty { display: none; }
-.trinfo { padding: 12px 0 4px; }
+.trinfo { flex: 1 1 220px; min-width: 220px; padding: 10px 0 2px; }
 .trtitle { margin: 0; font: 700 var(--t-lead)/1.25 var(--body); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .trchan { font-size: 14px; }
 .trmeta { margin: 2px 0 0; color: var(--fg); }
@@ -2053,8 +2057,8 @@ main.trmain { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; display: 
 .trmsg { margin: 4px 0 0; min-height: 0; font-weight: 700; }
 .trmsg:empty { display: none; }
 .trmsg.bad { color: var(--bad); }
-.trkb { margin-top: 10px; padding: 10px 0 0; }
-.trscreen .kb { height: clamp(96px, 17dvh, 170px); }
+.trkb { margin-top: 8px; padding: 8px 0 0; }
+.trscreen .kb { height: clamp(100px, 15dvh, 160px); }
 .trpal { margin: 6px 0 0; font-size: 14px; }
 .trpal:empty { display: none; }
 .trpacks { flex-wrap: wrap; gap: 4px 18px; }
@@ -2073,13 +2077,26 @@ main.trmain { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; display: 
 .trrow.dead .trrm { color: var(--bad); }
 .trrow.dead[aria-pressed="true"] .trrm { color: var(--bg); }
 .trempty { padding: 16px 0; }
-.trnote { margin: 16px 0 0; font-size: 14px; max-width: 40em; }
-@media (min-width: 900px) {
+.trnote { margin: 12px 0 4px; font-size: 14px; max-width: 40em; }
+@media (min-width: 641px) {
   .trscreen { height: 100dvh; overflow: hidden; }
-  main.trmain { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 28px; min-height: 0; padding-bottom: 16px; }
-  .trplayer, .trcat { overflow-y: auto; min-height: 0; }
-  .trcat { display: flex; flex-direction: column; }
-  .trlist { flex: none; }
+  main.trmain { min-height: 0; }
+  .trplayer { flex: none; }
+  .trcat { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .trscroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  /* one column (iPad portrait, a narrow window): a little less video and keyboard, so the list keeps two rows */
+  .trscreen { --trcap: 34dvh; }
+  .trscreen .kb { height: clamp(100px, 12dvh, 140px); }
+  .trpal { display: none; } /* the keys say «дом» / «висит» themselves */
+  .trscreen .trpacks > button { min-height: 38px; }
+  .trscreen .trkeys > button { min-height: 34px; }
+  .trcount { margin: 2px 0 6px; }
+}
+@media (min-width: 900px) {
+  main.trmain { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 28px; }
+  .trplayer { overflow-y: auto; min-height: 0; }
 }
 @media (max-width: 640px) {
   /* header on one row, as on the jam screen: back, titles, the MIDI chip as an icon (its name in the tooltip), theme */
@@ -2088,6 +2105,7 @@ main.trmain { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; display: 
   .trscreen header.top > .titles { flex: 1 1 0; min-width: 0; }
   .trscreen header.top .chip { width: 44px; max-width: 44px; padding: 0; justify-content: center; }
   .trscreen header.top .chip span, .trscreen header.top .chip::before { display: none; } .trscreen header.top .chip > svg { display: block; }
+  .trscreen { --trcap: 45dvh; }
   main.trmain { padding: 12px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); gap: 20px; }
   .trphtext { font-size: var(--t-d1); }
 }

@@ -8,7 +8,7 @@ export const FEELS = ['slow', 'shuffle', 'boogie', 'funk', 'gospel', 'neworleans
 /** A key as the uploader states it: a root (C, Bb, F#) and «m» for minor. */
 export const KEY_RE = /^[A-G](b|#)?m?$/;
 export const ID_RE = /^[A-Za-z0-9_-]{11}$/;
-const FORM_RE = /^(12-bar|minor-blues|ii-V-I|tune:.+)$/;
+const FORM_RE = /^(12-bar|minor-blues|ii-V-I|turnaround|tune:.+)$/;
 // the key tabs: majors in the order a beginner pianist meets them, then minors; anything else after, alphabetically
 const ORDER = ['C', 'F', 'G', 'D', 'A', 'E', 'Bb', 'Eb', 'Ab', 'B', 'Db', 'F#', 'Gb', 'Am', 'Dm', 'Em', 'Cm', 'Gm', 'Bm', 'Fm', 'F#m', 'Bbm'];
 
